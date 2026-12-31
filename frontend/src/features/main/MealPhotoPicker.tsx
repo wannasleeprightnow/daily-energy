@@ -57,10 +57,12 @@ export function MealPhotoPicker({ photo, onPhoto, comment, onComment, disabled }
         </button>
       )}
       <label className="block space-y-1">
-        <span className="text-bodySm text-on">Комментарий к фото (необязательно)</span>
+        <span className="flex items-baseline justify-between gap-2 text-on">
+          <span className="text-bodySm">Комментарий</span>
+          <span className="whitespace-nowrap text-[12px] text-on/65">Необязательно</span>
+        </span>
         <EntryInput disabled={disabled} maxLength={400} placeholder="Например: жарено на масле" value={comment} onChange={(event) => onComment(event.target.value)} />
       </label>
-      <p className="text-bodySm text-on/65">Миниапп не сохраняет фото. Для анализа снимок отправляется внешнему ИИ-сервису.</p>
     </section>
   );
 }

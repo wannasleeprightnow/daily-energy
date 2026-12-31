@@ -402,15 +402,20 @@ export function AddEntrySheet({
         </section>
 
         <section className="rounded-card bg-[#272727] px-5 py-3">
-          <h2 className="mb-3 text-[24px] font-medium leading-8 text-on">⚡ Название</h2>
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="text-[24px] font-medium leading-8 text-on">⚡ Название</h2>
+            {isFood && <span className="whitespace-nowrap text-[12px] text-on/65">Необязательно</span>}
+          </div>
           <EntryInput
             aria-label={isFood ? "Название блюда" : "Название активности"}
+            aria-describedby={isFood ? "meal-title-hint" : undefined}
             disabled={busy}
             maxLength={isFood ? 200 : undefined}
             placeholder={isFood ? "Например: овсянка с бананом" : "Например: бег"}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
+          {isFood && <p id="meal-title-hint" className="mt-1 text-[12px] text-on/65">Определим по фото</p>}
         </section>
 
         {!isFood && (
