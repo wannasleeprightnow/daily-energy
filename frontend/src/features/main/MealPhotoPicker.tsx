@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
-import { Button, Input } from "@/ui";
+import { Button } from "@/ui";
+
+import { EntryInput } from "./EntryInput";
 
 export function MealPhotoPicker({ photo, onPhoto, comment, onComment, disabled }: {
   photo: File | null;
@@ -36,9 +38,6 @@ export function MealPhotoPicker({ photo, onPhoto, comment, onComment, disabled }
   return (
     <section className="space-y-3 rounded-card bg-[#272727] px-5 py-4">
       <h2 className="text-[24px] font-medium leading-8 text-on">Фото блюда</h2>
-      <p className="text-bodySm text-on/75">
-        Обнули весы с пустой тарелкой. Сними блюдо так, чтобы было видно дисплей и единицу «г».
-      </p>
       {photo && preview && (
         <img alt="Выбранное фото блюда" className="max-h-64 w-full rounded-card bg-black object-contain" src={preview} />
       )}
@@ -59,7 +58,7 @@ export function MealPhotoPicker({ photo, onPhoto, comment, onComment, disabled }
       )}
       <label className="block space-y-1">
         <span className="text-bodySm text-on">Комментарий к фото (необязательно)</span>
-        <Input disabled={disabled} maxLength={400} placeholder="Например: жарено на масле" value={comment} onChange={(event) => onComment(event.target.value)} />
+        <EntryInput disabled={disabled} maxLength={400} placeholder="Например: жарено на масле" value={comment} onChange={(event) => onComment(event.target.value)} />
       </label>
       <p className="text-bodySm text-on/65">Миниапп не сохраняет фото. Для анализа снимок отправляется внешнему ИИ-сервису.</p>
     </section>

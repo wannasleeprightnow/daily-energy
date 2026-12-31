@@ -4,7 +4,7 @@ import type { NutrientEdit, NutrientKey } from "@/lib/nutrition";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 
-import { Button, Input, Spinner, WheelColumn } from "@/ui";
+import { Button, Spinner, WheelColumn } from "@/ui";
 import { easings } from "@/ui/motion";
 import { CrossIcon } from "@/ui/icons";
 import { useCreateAction } from "@/hooks/useActions";
@@ -17,6 +17,7 @@ import { compressMealPhoto } from "@/lib/mealPhoto";
 import { MACROS, mealPortion, nutrientAtWeight, parseGrams } from "@/lib/nutrition";
 
 import { MealPhotoPicker } from "./MealPhotoPicker";
+import { EntryInput } from "./EntryInput";
 
 interface AddEntrySheetProps {
   open: boolean;
@@ -402,13 +403,11 @@ export function AddEntrySheet({
 
         <section className="rounded-card bg-[#272727] px-5 py-3">
           <h2 className="mb-3 text-[24px] font-medium leading-8 text-on">⚡ Название</h2>
-          <Input
+          <EntryInput
             aria-label={isFood ? "Название блюда" : "Название активности"}
             disabled={busy}
             maxLength={isFood ? 200 : undefined}
-            className="h-[50px] rounded-[18px] bg-black px-5 py-2 !text-[18px] placeholder:!text-[18px] placeholder:text-[#858585] placeholder:opacity-100"
             placeholder={isFood ? "Например: овсянка с бананом" : "Например: бег"}
-            style={{ backgroundColor: "#000000" }}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
@@ -452,10 +451,9 @@ export function AddEntrySheet({
         {isFood ? (
           <section className="space-y-3 rounded-card bg-[#272727] px-5 py-4">
             <h2 className="text-[24px] font-medium leading-8 text-on">Порция и КБЖУ</h2>
-            {density && <p className="text-bodySm text-on/75">КБЖУ — оценка. Проверь состав и значения перед сохранением.</p>}
             <label className="block space-y-1">
               <span className="text-bodySm text-on">Вес блюда, г</span>
-              <Input disabled={busy} inputMode="decimal" value={weight} onChange={(event) => changeWeight(event.target.value)} />
+              <EntryInput disabled={busy} inputMode="decimal" value={weight} onChange={(event) => changeWeight(event.target.value)} />
             </label>
             {weightSource === "scale" && (
               <label className="flex min-h-11 items-center gap-3 text-bodySm text-on">
@@ -463,13 +461,13 @@ export function AddEntrySheet({
                 <span>Проверил: на дисплее вес блюда без тарелки</span>
               </label>
             )}
-            {weightSource === "estimated" && <p role="status" className="text-bodySm text-accent">Примерный вес. Если знаешь точный, введи его выше.</p>}
-            {weightSource === "unreadable" && <p role="status" className="text-bodySm text-accent">Не удалось прочитать вес. Введи вес без тарелки, чтобы рассчитать КБЖУ порции.</p>}
+            {weightSource === "estimated" && <p role="status" className="text-bodySm text-accent">Примерный вес</p>}
+            {weightSource === "unreadable" && <p role="status" className="text-bodySm text-accent">Не удалось прочитать вес — укажи его вручную</p>}
             <div className="grid grid-cols-2 gap-3">
               {[{ key: "calories" as const, label: "Калории, ккал" }, ...MACROS.map((macro) => ({ ...macro, label: `${macro.label}, г` }))].map(({ key, label }) => (
                 <label key={key} className="min-w-0 space-y-1">
                   <span className="text-bodySm text-on">{label}</span>
-                  <Input disabled={busy} inputMode="decimal" value={valueFor(key)} onChange={(event) => {
+                  <EntryInput disabled={busy} inputMode="decimal" value={valueFor(key)} onChange={(event) => {
                     const edit = { text: event.target.value, atWeight: validWeight(grams) ? grams : undefined };
 
                     setNutrientInputs((fields) => ({ ...fields, [key]: edit }));
