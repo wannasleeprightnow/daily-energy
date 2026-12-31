@@ -65,7 +65,7 @@ func loadConfig(getenv func(string) string) (Config, error) {
 		config.APIPath = defaultAPIPath
 	}
 	if config.MealAIModel == "" {
-		config.MealAIModel = "openai/gpt-4.1-mini"
+		config.MealAIModel = "openai/gpt-6-luna"
 	}
 	if config.AllowOrigins == "" && config.MiniAppURL != "" {
 		origin, err := originFromURL(config.MiniAppURL)

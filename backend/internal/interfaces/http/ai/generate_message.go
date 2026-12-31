@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 )
 
-const ModelName = "openai/gpt-4.1-mini"
+const ModelName = "openai/gpt-6-luna"
 
 func GenerateMessage(systemPrompt string, userPrompt string, maxTokens ...int) ([]byte, error) {
 	requestBody := ChatRequest{

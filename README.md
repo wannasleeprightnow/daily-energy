@@ -127,7 +127,7 @@ Backend устанавливает кнопку меню бота и отпра�
 | `MINI_APP_URL` | Полный HTTPS URL Mini App, например `https://app.example.com/`. |
 | `API_PATH` | URL AI endpoint, совместимого с OpenAI Chat Completions API. |
 | `API_KEY` | Ключ доступа к AI API. Не публикуйте и не коммитьте его. |
-| `MEAL_AI_MODEL` | Модель с поддержкой изображений для анализа еды. По умолчанию `openai/gpt-4.1-mini` для OpenRouter; при смене провайдера укажите доступный ему идентификатор. |
+| `MEAL_AI_MODEL` | Модель с поддержкой изображений для анализа еды. По умолчанию `openai/gpt-6-luna` для OpenRouter; при смене провайдера укажите доступный ему идентификатор. |
 | `ALLOW_ORIGINS` | Разрешённые frontend origins через запятую. Если не задано, используется origin из `MINI_APP_URL`. |
 | `SERVER_NAME` | Домен для Nginx и Certbot, только hostname: `app.example.com`. |
 | `CERTBOT_EMAIL` | Email для регистрации сертификата Let's Encrypt. |
