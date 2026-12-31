@@ -12,12 +12,14 @@ import {
   ProgressRingBlock,
 } from "./PlanContent";
 import { AddEntrySheet } from "./AddEntrySheet";
+import { DailyMacros } from "./DailyMacros";
 
 import { springs } from "@/ui/motion";
 import { useActions } from "@/hooks/useActions";
 import { useIsEnsuringPlan, useIsRefreshingFuturePlan, usePlans } from "@/hooks/usePlans";
 import { useUser } from "@/hooks/useUser";
 import { getPlanProfileKey } from "@/lib/profile";
+import { resolveMacroGoals } from "@/lib/nutrition";
 import calendarIcon from "@/assets/icons/calendar.svg";
 import foodIcon from "@/assets/icons/food.svg";
 import plusIcon from "@/assets/icons/plus.svg";
@@ -157,6 +159,9 @@ export function DayContent({ utgid, mode }: DayContentProps) {
             </>
           )}
         </section>
+        {!isActivity && mode === "today" && (
+          <DailyMacros actions={actions} goals={user ? resolveMacroGoals(user, target) : {}} />
+        )}
         <section className="rounded-card bg-[#272727] p-[14px]">
           <HistorySection
             compact

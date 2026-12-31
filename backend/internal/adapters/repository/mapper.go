@@ -16,6 +16,7 @@ func toDomainUser(u adapterModels.User) models.User {
 		Height:            u.Height,
 		Goal:              u.Goal,
 		PhysicalActivity:  u.PhysicalActivity,
+		MacroGoals:        &u.MacroGoals,
 		Actions:           toDomainActions(u.Actions),
 		Plans:             toDomainPlans(u.Plans),
 		UserWeightHistory: toDomainUserWeightHistory(u.UserWeightHistory),
@@ -23,7 +24,7 @@ func toDomainUser(u adapterModels.User) models.User {
 }
 
 func toAdapterUser(u models.User) adapterModels.User {
-	return adapterModels.User{
+	user := adapterModels.User{
 		Utgid:             u.Utgid,
 		Name:              u.Name,
 		Gender:            u.Gender,
@@ -36,16 +37,21 @@ func toAdapterUser(u models.User) adapterModels.User {
 		Plans:             toAdapterPlans(u.Plans),
 		UserWeightHistory: toAdapterUserWeightHistory(u.UserWeightHistory),
 	}
+	if u.MacroGoals != nil {
+		user.MacroGoals = *u.MacroGoals
+	}
+	return user
 }
 
 func toDomainAction(a adapterModels.Action) models.Action {
 	return models.Action{
-		Id:           a.Id.String(),
-		Utgid:        a.Utgid,
-		Date:         a.Date,
-		ActivityName: a.ActivityName,
-		Calories:     a.Calories,
-		Type:         a.Type,
+		Id:            a.Id.String(),
+		Utgid:         a.Utgid,
+		Date:          a.Date,
+		ActivityName:  a.ActivityName,
+		Calories:      a.Calories,
+		Type:          a.Type,
+		MealNutrition: a.MealNutrition,
 	}
 }
 
@@ -66,12 +72,13 @@ func toAdapterAction(a models.Action) adapterModels.Action {
 		return adapterModels.Action{}
 	}
 	return adapterModels.Action{
-		Id:           id,
-		Utgid:        a.Utgid,
-		Date:         a.Date,
-		ActivityName: a.ActivityName,
-		Calories:     a.Calories,
-		Type:         a.Type,
+		Id:            id,
+		Utgid:         a.Utgid,
+		Date:          a.Date,
+		ActivityName:  a.ActivityName,
+		Calories:      a.Calories,
+		Type:          a.Type,
+		MealNutrition: a.MealNutrition,
 	}
 }
 

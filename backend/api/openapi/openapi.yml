@@ -578,6 +578,54 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /api/ai/meal:
+    post:
+      summary: Оценить вес и КБЖУ блюда по фото или описанию
+      description: Для фото общий размер запроса ограничен 1 МиБ. Фото используется для анализа и не сохраняется в истории.
+      tags: [ ai ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ description ]
+              properties:
+                description: { type: string, maxLength: 800 }
+                weight_grams: { type: number, minimum: 0, exclusiveMinimum: true, maximum: 20000 }
+          multipart/form-data:
+            schema:
+              type: object
+              required: [ photo ]
+              properties:
+                photo: { type: string, format: binary, description: 'JPEG или PNG, до 900 КиБ и 2500 × 2500 пикселей' }
+                description: { type: string, maxLength: 800 }
+                weight_grams: { type: number, minimum: 0, exclusiveMinimum: true, maximum: 20000 }
+      responses:
+        '200':
+          description: Оценка блюда или null, если блюдо не распознано
+          content:
+            application/json:
+              schema:
+                type: object
+                nullable: true
+                required: [ title, weight_grams, weight_source, per_100g ]
+                properties:
+                  title: { type: string }
+                  weight_grams: { type: number, nullable: true, description: 'null, если дисплей не читается' }
+                  weight_source: { type: string, enum: [ scale, estimated, manual, unreadable ] }
+                  per_100g:
+                    type: object
+                    required: [ calories, protein_grams, fat_grams, carb_grams ]
+                    properties:
+                      calories: { type: number }
+                      protein_grams: { type: number }
+                      fat_grams: { type: number }
+                      carb_grams: { type: number }
+        '400': { description: Некорректное фото или описание }
+        '413': { description: Файл или запрос превышает лимит }
+        '502': { description: Не удалось получить корректную оценку от ИИ }
+
   /api/ai/activity-calories:
     post:
       summary: Рассчитать расход калорий на активность
@@ -638,6 +686,9 @@ components:
           enum: [ Low, Medium, High ]
         name:
           type: string
+
+        macro_goals:
+          $ref: '#/components/schemas/MacroGoals'
 
     UserCreate:
       type: object
@@ -707,6 +758,17 @@ components:
           enum: [ Low, Medium, High ]
         name:
           type: string
+
+        macro_goals:
+          $ref: '#/components/schemas/MacroGoals'
+
+    MacroGoals:
+      type: object
+      description: Ручные суточные цели в граммах. При обновлении переданный объект заменяет прежние значения, пустой объект включает автоматические цели; отсутствие объекта сохраняет прежние настройки.
+      properties:
+        protein_grams: { type: integer, minimum: 1, maximum: 1000 }
+        fat_grams: { type: integer, minimum: 1, maximum: 1000 }
+        carb_grams: { type: integer, minimum: 1, maximum: 1000 }
 
     UserWeightHistoryResponse:
       type: object
@@ -799,6 +861,11 @@ components:
           type: string
           enum: [ Food, Activity ]
 
+        weight_grams: { type: number, description: 'Масса порции; отсутствует, если неизвестна' }
+        protein_grams: { type: number }
+        fat_grams: { type: number }
+        carb_grams: { type: number }
+
     ActionRequest:
       type: object
       required:
@@ -817,6 +884,11 @@ components:
         type:
           type: string
           enum: [ Food, Activity ]
+
+        weight_grams: { type: number, minimum: 0, exclusiveMinimum: true, maximum: 20000, description: 'Масса порции; только для Food' }
+        protein_grams: { type: number, minimum: 0, maximum: 20000, description: 'Белки на порцию; только для Food' }
+        fat_grams: { type: number, minimum: 0, maximum: 20000, description: 'Жиры на порцию; только для Food' }
+        carb_grams: { type: number, minimum: 0, maximum: 20000, description: 'Углеводы на порцию; только для Food' }
 
     CaloriesRequest:
       type: object

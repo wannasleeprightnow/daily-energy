@@ -29,6 +29,13 @@ export function ActionRow({
   compact?: boolean;
   index?: number;
 }) {
+  const nutrition = action.type === "Food" ? [
+    action.weight_grams == null ? null : `${action.weight_grams} г`,
+    action.protein_grams == null ? null : `Б ${action.protein_grams}`,
+    action.fat_grams == null ? null : `Ж ${action.fat_grams}`,
+    action.carb_grams == null ? null : `У ${action.carb_grams}`,
+  ].filter(Boolean).join(" · ") : "";
+
   return (
     <m.li
       animate="visible"
@@ -40,9 +47,10 @@ export function ActionRow({
       <span className={`${compact ? "w-[46px] text-[16px] leading-5" : "w-[52px] text-bodySm"} shrink-0 text-on/80 tabular-nums`}>
         {formatClock(action.date)}
       </span>
-      <span className={`flex-1 truncate text-on ${compact ? "text-[16px] leading-5" : "text-bodySm"}`}>
-        {action.activity_name}
-      </span>
+      <div className={`min-w-0 flex-1 text-on ${compact ? "text-[16px] leading-5" : "text-bodySm"}`}>
+        <div className="truncate">{action.activity_name}</div>
+        {nutrition && <div className="break-words text-[12px] leading-4 text-on/75">{nutrition}</div>}
+      </div>
       <span className={`shrink-0 text-on/80 tabular-nums ${compact ? "text-[16px] leading-5" : "text-bodySm"}`}>
         {action.calories} ккал
       </span>

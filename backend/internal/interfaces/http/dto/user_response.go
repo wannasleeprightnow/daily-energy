@@ -11,6 +11,7 @@ type UserResponse struct {
 	Height           int                     `json:"height" validate:"required,min=100,max=250"`
 	Goal             models.Goal             `json:"goal"`
 	PhysicalActivity models.PhysicalActivity `json:"physical_activity"`
+	MacroGoals       *MacroGoalFields        `json:"macro_goals,omitempty"`
 }
 
 func ToUserResponse(u models.User) UserResponse {
@@ -23,5 +24,6 @@ func ToUserResponse(u models.User) UserResponse {
 		Height:           u.Height,
 		Goal:             u.Goal,
 		PhysicalActivity: u.PhysicalActivity,
+		MacroGoals:       (*MacroGoalFields)(u.MacroGoals),
 	}
 }

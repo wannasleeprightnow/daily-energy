@@ -10,6 +10,13 @@ type UserRequest struct {
 	Height           int                     `json:"height" validate:"required,min=100,max=250"`
 	Goal             models.Goal             `json:"goal" validate:"required"`
 	PhysicalActivity models.PhysicalActivity `json:"physical_activity" validate:"required"`
+	MacroGoals       *MacroGoalFields        `json:"macro_goals,omitempty"`
+}
+
+type MacroGoalFields struct {
+	ProteinGrams *int `json:"protein_grams,omitempty" validate:"omitempty,min=1,max=1000"`
+	FatGrams     *int `json:"fat_grams,omitempty" validate:"omitempty,min=1,max=1000"`
+	CarbGrams    *int `json:"carb_grams,omitempty" validate:"omitempty,min=1,max=1000"`
 }
 
 func (u *UserRequest) ToUser() models.User {
@@ -21,5 +28,6 @@ func (u *UserRequest) ToUser() models.User {
 		Height:           u.Height,
 		Goal:             u.Goal,
 		PhysicalActivity: u.PhysicalActivity,
+		MacroGoals:       (*models.MacroGoals)(u.MacroGoals),
 	}
 }

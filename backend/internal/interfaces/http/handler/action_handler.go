@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/isiyar/daily-energy/backend/internal/app/usecase"
+	"github.com/isiyar/daily-energy/backend/internal/domain/models"
 	"github.com/isiyar/daily-energy/backend/internal/interfaces/http/dto"
 	"github.com/isiyar/daily-energy/backend/pkg/utils"
 	"github.com/isiyar/daily-energy/backend/pkg/validator"
@@ -44,6 +45,10 @@ func (h *ActionHandler) CreateAction(c *gin.Context) {
 
 	if err := validator.Struct(req); err != nil {
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "validation failed", "details": err.Error()})
+		return
+	}
+	if req.Type != models.Food && req.HasMealNutrition() {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "validation failed: nutrition fields are for meals only"})
 		return
 	}
 

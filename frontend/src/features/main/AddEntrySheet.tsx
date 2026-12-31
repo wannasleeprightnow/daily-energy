@@ -1,17 +1,22 @@
-import type { ActionType } from "@/api/types";
+import type { ActionType, MealEstimate, MealMeasurements } from "@/api/types";
+import type { NutrientEdit, NutrientKey } from "@/lib/nutrition";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 
 import { Button, Input, Spinner, WheelColumn } from "@/ui";
 import { easings } from "@/ui/motion";
 import { CrossIcon } from "@/ui/icons";
 import { useCreateAction } from "@/hooks/useActions";
-import { estimateActivityCalories, estimateCalories } from "@/api/ai";
+import { estimateActivityCalories, estimateMeal } from "@/api/ai";
 import { apiErrorMessage } from "@/api/client";
 import { useUser } from "@/hooks/useUser";
 import { haptic } from "@/lib/telegram";
 import calendarIcon from "@/assets/icons/calendar.svg";
+import { compressMealPhoto } from "@/lib/mealPhoto";
+import { MACROS, mealPortion, nutrientAtWeight, parseGrams } from "@/lib/nutrition";
+
+import { MealPhotoPicker } from "./MealPhotoPicker";
 
 interface AddEntrySheetProps {
   open: boolean;
@@ -89,8 +94,15 @@ export function AddEntrySheet({
   const [durationHours, setDurationHours] = useState(0);
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [calories, setCalories] = useState(235);
-  const [caloriesEdited, setCaloriesEdited] = useState(false);
-  const [foodEstimateForTitle, setFoodEstimateForTitle] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [comment, setComment] = useState("");
+  const [weight, setWeight] = useState("");
+  const [weightSource, setWeightSource] = useState<MealEstimate["weight_source"] | null>(null);
+  const [scaleConfirmed, setScaleConfirmed] = useState(false);
+  const [recognizedTitle, setRecognizedTitle] = useState<string | null>(null);
+  const [density, setDensity] = useState<MealEstimate["per_100g"] | null>(null);
+  const [nutrientInputs, setNutrientInputs] = useState<Partial<Record<NutrientKey, NutrientEdit>>>({});
+  const mealRequest = useRef<AbortController | null>(null);
   const [estimatedForDuration, setEstimatedForDuration] = useState<number | null>(null);
   const [isEstimating, setIsEstimating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -98,6 +110,18 @@ export function AddEntrySheet({
 
   const createAction = useCreateAction(utgid);
   const { data: user } = useUser(utgid);
+  const grams = parseGrams(weight);
+  const portion = density ? mealPortion(grams, density) : {};
+  const valueFor = (key: NutrientKey) => {
+    const edit = nutrientInputs[key];
+
+    return edit ? nutrientAtWeight(edit, validWeight(grams) ? grams : undefined, key) : String(portion[key] ?? "");
+  };
+
+  useEffect(() => () => mealRequest.current?.abort(), []);
+  useEffect(() => {
+    if (!open || !isFood) mealRequest.current?.abort();
+  }, [open, isFood]);
   const durationMinutesTotal = durationHours * 60 + durationMinutes;
   const durationLabel =
     [durationHours > 0 ? `${durationHours} ч` : "", durationMinutes > 0 ? `${durationMinutes} мин` : ""]
@@ -107,8 +131,14 @@ export function AddEntrySheet({
   const reset = () => {
     setTitle("");
     setCalories(235);
-    setCaloriesEdited(false);
-    setFoodEstimateForTitle(null);
+    setPhoto(null);
+    setComment("");
+    setWeight("");
+    setWeightSource(null);
+    setScaleConfirmed(false);
+    setRecognizedTitle(null);
+    setDensity(null);
+    setNutrientInputs({});
     setEstimatedForDuration(null);
     setDurationHours(0);
     setDurationMinutes(30);
@@ -116,6 +146,7 @@ export function AddEntrySheet({
   };
 
   const close = () => {
+    mealRequest.current?.abort();
     reset();
     onClose();
   };
@@ -123,7 +154,7 @@ export function AddEntrySheet({
   const estimate = async () => {
     const name = title.trim();
 
-    if (!name) {
+    if (!name && (!isFood || !photo)) {
       haptic("warning");
       setError(isFood ? "Укажи, что ты съел" : "Укажи название активности");
 
@@ -135,12 +166,39 @@ export function AddEntrySheet({
 
       return;
     }
+    if (isFood && !validWeight(grams)) {
+      setError("Укажи вес больше 0 и не больше 20 000 г");
+
+      return;
+    }
+    const controller = new AbortController();
+
+    if (isFood) mealRequest.current = controller;
     try {
       setIsEstimating(true);
       setError(null);
-      const result = isFood
-        ? await estimateCalories({ title: name })
-        : user
+      if (isFood) {
+        const image = photo ? await compressMealPhoto(photo) : null;
+
+        if (controller.signal.aborted) return;
+        const description = [name, comment.trim()].filter(Boolean).join(". ");
+        const result = await estimateMeal(description, weightSource === "manual" ? grams : undefined, image, controller.signal);
+
+        if (controller.signal.aborted) return;
+        if (!result) throw new Error("Не удалось распознать блюдо. Попробуй другое фото или введи название.");
+        setTitle(result.title);
+        setRecognizedTitle(result.title);
+        setWeight(result.weight_grams === null ? "" : String(result.weight_grams));
+        setWeightSource(result.weight_source);
+        setScaleConfirmed(false);
+        setDensity(result.per_100g);
+        setNutrientInputs({});
+        haptic("success");
+
+        return;
+      }
+
+      const result = user
           ? await estimateActivityCalories({
               title: name,
               weight: user.weight,
@@ -159,14 +217,14 @@ export function AddEntrySheet({
         throw new Error("Не удалось определить калории");
       }
       setCalories(result.calories);
-      setCaloriesEdited(true);
-      if (isFood) setFoodEstimateForTitle(name);
-      setEstimatedForDuration(isFood ? null : durationMinutesTotal);
+      setEstimatedForDuration(durationMinutesTotal);
       haptic("success");
     } catch (err) {
+      if (controller.signal.aborted) return;
       haptic("error");
       setError(apiErrorMessage(err));
     } finally {
+      if (isFood) mealRequest.current = null;
       setIsEstimating(false);
     }
   };
@@ -204,20 +262,23 @@ export function AddEntrySheet({
     try {
       setIsSubmitting(true);
       setError(null);
-      let kcal = calories;
+      const kcal = isFood ? Math.round(parseGrams(valueFor("calories")) ?? 0) : calories;
+      const measurements: MealMeasurements = {};
 
-      if (isFood && !caloriesEdited) {
-        const estimate = await estimateCalories({ title: name });
+      if (isFood) {
+        if (weightSource === "scale" && !scaleConfirmed) throw new Error("Подтверди, что вес указан без тарелки, или исправь его вручную");
+        if (!validWeight(grams)) throw new Error("Укажи вес больше 0 и не больше 20 000 г");
+        measurements.weight_grams = grams;
+        for (const { key } of MACROS) {
+          const value = parseGrams(valueFor(key));
 
-        if (!estimate.calories || estimate.calories <= 0) {
-          setError("Не удалось определить калории — попробуй ещё раз");
-          haptic("warning");
-
-          return;
+          if (value !== undefined && (!Number.isFinite(value) || value < 0 || value > 20000)) {
+            throw new Error("Укажи БЖУ от 0 до 20 000 г или оставь неизвестное значение пустым");
+          }
+          measurements[key] = value;
         }
-        kcal = estimate.calories;
       }
-      if (!kcal || Number.isNaN(kcal) || kcal <= 0) {
+      if (!Number.isSafeInteger(kcal) || kcal <= 0) {
         setError("Укажи количество калорий");
         haptic("warning");
 
@@ -229,6 +290,7 @@ export function AddEntrySheet({
         activity_name: name,
         calories: Math.round(kcal),
         type,
+        ...measurements,
       });
 
       haptic("success");
@@ -240,6 +302,44 @@ export function AddEntrySheet({
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const busy = isEstimating || isSubmitting || createAction.isPending;
+
+  const changePhoto = (next: File | null) => {
+    if (photo) setComment("");
+    if (next && density) {
+      if (title.trim() === recognizedTitle) setTitle("");
+      setRecognizedTitle(null);
+      setWeight("");
+      setWeightSource(null);
+      setScaleConfirmed(false);
+      setDensity(null);
+      setNutrientInputs({});
+    }
+    setPhoto(next);
+    setError(null);
+  };
+
+  const changeWeight = (next: string) => {
+    const newGrams = parseGrams(next);
+
+    if (newGrams !== undefined && validWeight(newGrams)) {
+      setNutrientInputs((previous) => {
+        const anchored = { ...previous };
+
+        for (const key of ["calories" as const, ...MACROS.map((macro) => macro.key)]) {
+          const edit = previous[key];
+
+          if (edit && edit.atWeight === undefined) anchored[key] = { ...edit, atWeight: newGrams };
+        }
+
+        return anchored;
+      });
+    }
+    setWeight(next);
+    setWeightSource(next.trim() ? "manual" : null);
+    setScaleConfirmed(false);
   };
 
   return (
@@ -264,6 +364,7 @@ export function AddEntrySheet({
         <button
           aria-label="Закрыть"
           className="flex h-10 w-10 shrink-0 items-center justify-center text-on"
+          disabled={isSubmitting}
           type="button"
           onClick={close}
         >
@@ -275,6 +376,7 @@ export function AddEntrySheet({
         <button
           aria-label="Выбрать дату"
           className="flex h-10 w-10 shrink-0 items-center justify-center"
+          disabled={busy}
           type="button"
           onClick={onCalendar}
         >
@@ -283,6 +385,9 @@ export function AddEntrySheet({
       </header>
 
       <div className="flex flex-1 flex-col gap-4">
+        {isFood && (
+          <MealPhotoPicker comment={comment} disabled={busy} photo={photo} onComment={setComment} onPhoto={changePhoto} />
+        )}
         <section className="rounded-card bg-[#272727] px-6 py-3">
           <h2 className="text-[24px] font-medium leading-8 text-on">🕒 Время</h2>
           <TimeWheelPair
@@ -299,6 +404,8 @@ export function AddEntrySheet({
           <h2 className="mb-3 text-[24px] font-medium leading-8 text-on">⚡ Название</h2>
           <Input
             aria-label={isFood ? "Название блюда" : "Название активности"}
+            disabled={busy}
+            maxLength={isFood ? 200 : undefined}
             className="h-[50px] rounded-[18px] bg-black px-5 py-2 !text-[18px] placeholder:!text-[18px] placeholder:text-[#858585] placeholder:opacity-100"
             placeholder={isFood ? "Например: овсянка с бананом" : "Например: бег"}
             style={{ backgroundColor: "#000000" }}
@@ -326,14 +433,14 @@ export function AddEntrySheet({
         <Button
           fullWidth
           className="min-h-[53px] px-3 text-[16px] font-medium"
-          disabled={isEstimating || isSubmitting || createAction.isPending || (isFood && foodEstimateForTitle === title.trim())}
+          disabled={busy}
           variant="outline"
           onClick={() => void estimate()}
         >
           {isEstimating ? (
             <Spinner className="shrink-0" size={22} />
           ) : (
-            "Пусть Рафик сделает расчёт калорий"
+            isFood ? "Рассчитать КБЖУ" : "Пусть Рафик сделает расчёт калорий"
           )}
         </Button>
         {!isFood && (
@@ -342,7 +449,36 @@ export function AddEntrySheet({
           </p>
         )}
 
-        <section
+        {isFood ? (
+          <section className="space-y-3 rounded-card bg-[#272727] px-5 py-4">
+            <h2 className="text-[24px] font-medium leading-8 text-on">Порция и КБЖУ</h2>
+            {density && <p className="text-bodySm text-on/75">КБЖУ — оценка. Проверь состав и значения перед сохранением.</p>}
+            <label className="block space-y-1">
+              <span className="text-bodySm text-on">Вес блюда, г</span>
+              <Input disabled={busy} inputMode="decimal" value={weight} onChange={(event) => changeWeight(event.target.value)} />
+            </label>
+            {weightSource === "scale" && (
+              <label className="flex min-h-11 items-center gap-3 text-bodySm text-on">
+                <input checked={scaleConfirmed} className="h-5 w-5 shrink-0" disabled={busy} type="checkbox" onChange={(event) => setScaleConfirmed(event.target.checked)} />
+                <span>Проверил: на дисплее вес блюда без тарелки</span>
+              </label>
+            )}
+            {weightSource === "estimated" && <p role="status" className="text-bodySm text-accent">Примерный вес. Если знаешь точный, введи его выше.</p>}
+            {weightSource === "unreadable" && <p role="status" className="text-bodySm text-accent">Не удалось прочитать вес. Введи вес без тарелки, чтобы рассчитать КБЖУ порции.</p>}
+            <div className="grid grid-cols-2 gap-3">
+              {[{ key: "calories" as const, label: "Калории, ккал" }, ...MACROS.map((macro) => ({ ...macro, label: `${macro.label}, г` }))].map(({ key, label }) => (
+                <label key={key} className="min-w-0 space-y-1">
+                  <span className="text-bodySm text-on">{label}</span>
+                  <Input disabled={busy} inputMode="decimal" value={valueFor(key)} onChange={(event) => {
+                    const edit = { text: event.target.value, atWeight: validWeight(grams) ? grams : undefined };
+
+                    setNutrientInputs((fields) => ({ ...fields, [key]: edit }));
+                  }} />
+                </label>
+              ))}
+            </div>
+          </section>
+        ) : <section
           className="rounded-card bg-[#272727] px-5 py-3"
         >
           <h2 className="text-[24px] font-medium leading-8 text-on">
@@ -357,12 +493,11 @@ export function AddEntrySheet({
               viewportClassName="h-[105px] w-full max-w-[180px]"
               onSelect={(value) => {
                 setCalories(value);
-                setCaloriesEdited(true);
                 setEstimatedForDuration(null);
               }}
             />
           </div>
-        </section>
+        </section>}
 
         {error && (
           <p className="px-2 text-center text-bodySm text-danger" role="alert">
@@ -384,4 +519,8 @@ export function AddEntrySheet({
       )}
     </AnimatePresence>
   );
+}
+
+function validWeight(grams: number | undefined) {
+  return grams === undefined || (Number.isFinite(grams) && grams > 0 && grams <= 20000);
 }

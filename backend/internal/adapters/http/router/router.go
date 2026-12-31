@@ -70,6 +70,7 @@ func RegisterRoutes(r gin.IRouter, h *handler.Handler, c config.Config) {
 	ai := r.Group("/ai", handler.TelegramAuthMiddleware(c.TelegramBotToken))
 	{
 		ai.POST("/calories", h.Ai.CalculationCalories)
+		ai.POST("/meal", h.Ai.EstimateMeal)
 		ai.POST("/activity-calories", h.Ai.CalculationActivityCalories)
 	}
 

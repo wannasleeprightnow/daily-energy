@@ -17,9 +17,10 @@ export interface UserResponse {
   goal: Goal;
   physical_activity: PhysicalActivity;
   name: string;
+  macro_goals?: MacroGoals;
 }
 
-export type UserCreate = Required<UserResponse>;
+export type UserCreate = Omit<UserResponse, "macro_goals">;
 
 export interface UserRequest {
   name: string;
@@ -29,7 +30,12 @@ export interface UserRequest {
   height: number;
   goal: Goal;
   physical_activity: PhysicalActivity;
+  macro_goals?: MacroGoals;
 }
+
+export type MacroKey = "protein_grams" | "fat_grams" | "carb_grams";
+export type MacroGoals = Partial<Record<MacroKey, number>>;
+export type MealMeasurements = MacroGoals & { weight_grams?: number };
 
 export interface UserWeightHistoryResponse {
   utgid: number;
@@ -58,7 +64,7 @@ export interface PlanRequest {
 	timezone: string;
 }
 
-export interface ActionResponse {
+export interface ActionResponse extends MealMeasurements {
   id: string;
   utgid: number;
   date: number;
@@ -67,7 +73,7 @@ export interface ActionResponse {
   type: ActionType;
 }
 
-export interface ActionRequest {
+export interface ActionRequest extends MealMeasurements {
   date: number;
   activity_name: string;
   calories: number;
@@ -90,6 +96,13 @@ export interface ActivityCaloriesRequest {
 
 export interface CaloriesResponse {
   calories: number | null;
+}
+
+export interface MealEstimate {
+  title: string;
+  weight_grams: number | null;
+  weight_source: "scale" | "estimated" | "manual" | "unreadable";
+  per_100g: Record<MacroKey | "calories", number>;
 }
 
 export interface ErrorResponse {

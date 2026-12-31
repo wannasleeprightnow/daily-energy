@@ -47,9 +47,13 @@ func (r *userRepository) Delete(ctx context.Context, utgid int64) error {
 func (r *userRepository) Update(
 	ctx context.Context, utgid int64, user models.User) (models.User, error) {
 	userAdapter := toAdapterUser(user)
-	var updated adapterModels.User
-	if err := r.db.WithContext(ctx).Model(&adapterModels.User{}).Where("utgid = ?", utgid).Updates(userAdapter).First(&updated).Error; err != nil {
+	query := r.db.WithContext(ctx).Model(&adapterModels.User{}).Where("utgid = ?", utgid)
+	if user.MacroGoals != nil {
+		// An explicit object replaces the overrides, including clearing fields to NULL.
+		query = query.Select("name", "gender", "date", "weight", "height", "goal", "physical_activity", "macro_goal_protein_grams", "macro_goal_fat_grams", "macro_goal_carb_grams")
+	}
+	if err := query.Updates(userAdapter).Error; err != nil {
 		return models.User{}, err
 	}
-	return toDomainUser(updated), nil
+	return r.GetByUtgid(ctx, utgid)
 }

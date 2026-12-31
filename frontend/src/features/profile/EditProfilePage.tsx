@@ -1,4 +1,4 @@
-import type { Goal, PhysicalActivity } from "@/api/types";
+import type { Goal, MacroGoals, MacroKey, PhysicalActivity } from "@/api/types";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -9,6 +9,7 @@ import { useUpdateUser, useUser } from "@/hooks/useUser";
 import { apiErrorMessage } from "@/api/client";
 import { MONTHS_RU, LIMITS } from "@/constants";
 import { haptic } from "@/lib/telegram";
+import { MACROS } from "@/lib/nutrition";
 
 interface EditProfilePageProps {
   utgid: number;
@@ -50,6 +51,8 @@ export function EditProfilePage({ utgid }: EditProfilePageProps) {
   const { data: user, isLoading } = useUser(utgid);
   const updateUser = useUpdateUser(utgid);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [macroDraft, setMacroDraft] = useState<Partial<Record<MacroKey, string>> | null>(null);
+  const [macroError, setMacroError] = useState(false);
   const originalMeasurements = useRef<Pick<Draft, "weight" | "height"> | null>(null);
 
   const current = useMemo<Draft | null>(() => {
@@ -92,6 +95,23 @@ export function EditProfilePage({ utgid }: EditProfilePageProps) {
   };
 
   const save = () => {
+    let goals: MacroGoals | undefined;
+
+    if (macroDraft) {
+      goals = { ...user.macro_goals };
+      for (const { key } of MACROS) {
+        const text = macroDraft[key]?.trim();
+
+        if (text === undefined) continue;
+        if (text === "") delete goals[key];
+        else if (!/^\d+$/.test(text) || Number(text) < 1 || Number(text) > 1000) {
+          setMacroError(true);
+          haptic("warning");
+
+          return;
+        } else goals[key] = Number(text);
+      }
+    }
     updateUser.mutate(
       {
         patch: {
@@ -102,6 +122,7 @@ export function EditProfilePage({ utgid }: EditProfilePageProps) {
           height: current.height,
           goal: current.goal,
           physical_activity: current.physical_activity,
+          macro_goals: goals,
         },
         previousMeasurements: originalMeasurements.current ?? {
           weight: user.weight,
@@ -234,6 +255,30 @@ export function EditProfilePage({ utgid }: EditProfilePageProps) {
                 </OptionButton>
               ))}
             </div>
+          </section>
+
+          <section aria-label="Суточные цели по БЖУ">
+            <h2 className={labelClass}>Суточные цели по БЖУ</h2>
+            <p className="mb-3 text-bodySm text-on/75">Оставь поле пустым, чтобы использовать автоматическую цель.</p>
+            <div className="grid grid-cols-3 gap-2">
+              {MACROS.map(({ key, label }) => (
+                <label key={key} className="min-w-0 space-y-1">
+                  <span className="text-bodySm text-on">{label}, г</span>
+                  <Input
+                    inputMode="numeric"
+                    placeholder="Авто"
+                    value={macroDraft?.[key] ?? (user.macro_goals?.[key]?.toString() || "")}
+                    onChange={(event) => {
+                      const text = event.target.value;
+
+                      setMacroDraft((previous) => ({ ...previous, [key]: text }));
+                      setMacroError(false);
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+            {macroError && <p className="mt-2 text-bodySm text-danger" role="alert">Укажи целое число от 1 до 1000 г или оставь поле пустым.</p>}
           </section>
 
         {updateUser.isError && (

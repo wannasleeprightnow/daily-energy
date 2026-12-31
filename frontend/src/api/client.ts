@@ -81,6 +81,8 @@ export function apiErrorMessage(err: unknown): string {
   const details = apiErrorDetails(err).toLowerCase();
 
   if (status === 401 || details.includes("initdata")) return AUTH_MESSAGE;
+  if (status === 413) return "Фото слишком большое. Попробуй другое фото.";
+  if (status === 400 && /^[\u0400-\u04FF]/.test(details)) return apiErrorDetails(err);
   if (matchesAny(details, AI_ERROR_PATTERNS)) return AI_MESSAGE;
   if (details.includes("timeout") || details.includes("timed out") || details.includes("network error")) {
     return NETWORK_MESSAGE;

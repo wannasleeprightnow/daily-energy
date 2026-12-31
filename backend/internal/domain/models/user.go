@@ -24,7 +24,14 @@ type User struct {
 	Height            int
 	Goal              Goal
 	PhysicalActivity  PhysicalActivity
+	MacroGoals        *MacroGoals
 	Actions           []Action
 	Plans             []Plan
 	UserWeightHistory []UserWeightHistory
+}
+
+type MacroGoals struct {
+	ProteinGrams *int
+	FatGrams     *int
+	CarbGrams    *int
 }

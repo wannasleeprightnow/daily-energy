@@ -24,6 +24,7 @@ type Config struct {
 	MiniAppURL       string
 	APIPath          string
 	APIKey           string
+	MealAIModel      string
 	AllowOrigins     string
 	CaloriesAnalyzer Prompt
 	PlanGenerator    Prompt
@@ -54,6 +55,7 @@ func loadConfig(getenv func(string) string) (Config, error) {
 		MiniAppURL:       strings.TrimSpace(getenv("MINI_APP_URL")),
 		APIPath:          strings.TrimSpace(getenv("API_PATH")),
 		APIKey:           strings.TrimSpace(getenv("API_KEY")),
+		MealAIModel:      strings.TrimSpace(getenv("MEAL_AI_MODEL")),
 		AllowOrigins:     strings.TrimSpace(getenv("ALLOW_ORIGINS")),
 		CaloriesAnalyzer: caloriesAnalyzerPrompt,
 		PlanGenerator:    planGeneratorPrompt,
@@ -61,6 +63,9 @@ func loadConfig(getenv func(string) string) (Config, error) {
 
 	if config.APIPath == "" {
 		config.APIPath = defaultAPIPath
+	}
+	if config.MealAIModel == "" {
+		config.MealAIModel = "openai/gpt-4.1-mini"
 	}
 	if config.AllowOrigins == "" && config.MiniAppURL != "" {
 		origin, err := originFromURL(config.MiniAppURL)
