@@ -28,6 +28,8 @@ go.work.sum
 .env
 
 data/certbot/conf/
+/certbot/conf/
+/certbot/www/
 # Editor/IDE
 .idea/
 .vscode/

@@ -1,28 +1,58 @@
-DC = sudo docker compose
+# Production entry points for Daily Energy.
 
-.PHONY: dev start_all_dev drop_all_dev logs_all_dev prod start_all_prod drop_all_prod logs_all_prod format
+DC ?= sudo docker compose
+CONFIGURE := ./scripts/configure.sh
 
-dev: start_all_dev logs_all_dev
+.PHONY: help configure configure-prod up down stop logs restart ps build prod \
+        build-frontend build-backend format
 
-start_all_dev:
-	$(DC) --profile dev up --build
+help:
+	@echo "Daily Energy — production commands:"
+	@echo "  make configure-prod   Prepare .env from .env.example"
+	@echo "  make up               Build images sequentially and start production"
+	@echo "  make down             Stop the stack and remove database volumes"
+	@echo "  make stop             Stop the stack and preserve database volumes"
+	@echo "  make logs             Follow production logs"
+	@echo "  make restart          Restart production services"
+	@echo "  make ps               Show production service status"
+	@echo "  make build            Build production images"
+	@echo "  make format           Format Go and frontend source"
 
-drop_all_dev:
-	$(DC) --profile dev down -v
+configure: configure-prod
 
-logs_all_dev:
-	$(DC) --profile dev logs -f
+configure-prod:
+	$(CONFIGURE) prod
 
-prod: start_all_prod logs_all_prod
+up: build
+	$(DC) up -d --remove-orphans
 
-start_all_prod:
-	$(DC) --profile prod up --build
+down:
+	$(DC) down -v --remove-orphans
 
-drop_all_prod:
-	$(DC) --profile prod down -v
+stop:
+	$(DC) down --remove-orphans
 
-logs_all_prod:
-	$(DC) --profile prod logs -f
+logs:
+	$(DC) logs -f
+
+restart:
+	$(DC) restart
+
+ps:
+	$(DC) ps
+
+build: configure-prod
+	$(DC) --parallel 1 build backend-prod
+	$(DC) --parallel 1 build frontend-prod
+
+prod: up
+
+build-backend:
+	docker build -t daily-energy-backend:local ./backend
+
+build-frontend:
+	docker build -t daily-energy-frontend:local ./frontend
 
 format:
-	find . -name '*.go' -exec gofmt -s -w {} +
+	gofmt -s -w $$(find backend -type f -name '*.go')
+	cd frontend && npm run lint -- --fix

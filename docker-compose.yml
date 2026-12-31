@@ -1,157 +1,98 @@
 services:
-  backend-dev:
-    container_name: backend-dev
+  backend-prod:
+    container_name: backend-prod
+    image: daily-energy-backend:${TAG:-latest}
     build:
       context: ./backend
       dockerfile: Dockerfile
-    env_file:
-      - path: .env
-        required: true
     restart: unless-stopped
-    networks:
-      - network
-    profiles:
-      - dev
+    env_file:
+      - .env
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
 
-  nginx-dev:
-    container_name: nginx-dev
-    image: nginx:1.28.0-alpine
+  frontend-prod:
+    container_name: frontend-prod
+    image: daily-energy-frontend:${TAG:-latest}
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
     restart: unless-stopped
-    env_file:
-      - path: .env
-        required: true
-    ports:
-      - 443:443
-      - 80:80
-    networks:
-      - network
-    configs:
-      - source: nginx-config-dev
-        target: /etc/nginx/conf.d/default.conf
-    depends_on:
-      backend-dev:
-        restart: false
-        required: true
-        condition: service_started
-    profiles:
-      - dev
-
-  backend-prod:
-    container_name: backend-prod
-    image: ${DOCKER_USERNAME}/daily-energy-backend:${TAG:-latest}
-    restart: unless-stopped
-    env_file:
-      - path: .env
-        required: true
-    networks:
-      - network
-    profiles:
-      - prod
-    depends_on:
-      - postgres
 
   nginx-prod:
     container_name: nginx-prod
     image: nginx:1.28.0-alpine
-    command: /bin/sh -c "envsubst < /etc/nginx/nginx.conf.template > /etc/nginx/nginx.conf && nginx -g 'daemon off;'"
+    command: ["/bin/sh", "/etc/nginx/run.sh"]
     restart: unless-stopped
-    env_file:
-      - path: .env
-        required: true
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?Set SERVER_NAME in .env}
     ports:
-      - 443:443
-      - 80:80
-    networks:
-      - network
+      - "80:80"
+      - "443:443"
     volumes:
-      - ./nginx/prod.conf.template:/etc/nginx/nginx.conf.tremplate:ro
-      - ../certbot/conf:/etc/letsencrypt
-      - ../certbot/www:/var/www/certbot
-    configs:
-      - source: nginx-config-prod
-        target: /etc/nginx/conf.d/default.conf
+      - ./nginx/prod.conf.template:/etc/nginx/prod.conf.template:ro
+      - ./nginx/bootstrap.conf.template:/etc/nginx/bootstrap.conf.template:ro
+      - ./nginx/run.sh:/etc/nginx/run.sh:ro
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
     depends_on:
       backend-prod:
-        restart: false
-        required: true
         condition: service_started
-    profiles:
-      - prod
+      frontend-prod:
+        condition: service_started
+
+  certbot:
+    container_name: certbot
+    image: certbot/certbot:latest
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c"]
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?Set SERVER_NAME in .env}
+      CERTBOT_EMAIL: ${CERTBOT_EMAIL:?Set CERTBOT_EMAIL in .env}
+    command:
+      - |
+        while :; do
+          cert_path="/etc/letsencrypt/live/$$SERVER_NAME/fullchain.pem"
+          if [ ! -s "$$cert_path" ]; then
+            if certbot certonly --webroot -w /var/www/certbot \
+              -d "$$SERVER_NAME" --email "$$CERTBOT_EMAIL" \
+              --agree-tos --non-interactive; then
+              sleep 12h
+            else
+              sleep 300
+            fi
+          else
+            certbot renew --webroot -w /var/www/certbot || true
+            sleep 12h
+          fi
+        done
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
+    depends_on:
+      nginx-prod:
+        condition: service_started
 
   postgres:
     container_name: postgres
     image: postgres:17.5
     restart: unless-stopped
-    env_file:
-      - path: .env
-        required: true
     environment:
-      - PGUSER=${DB_USERNAME}
-      - POSTGRES_DB=${DB_NAME}
-      - POSTGRES_USER=${DB_USERNAME}
-      - POSTGRES_PASSWORD=${DB_PASSWORD}
-    ports:
-      - 5432:5432
+      POSTGRES_DB: ${DB_NAME:?Set DB_NAME in .env}
+      POSTGRES_USER: ${DB_USERNAME:?Set DB_USERNAME in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
     volumes:
-      - type: volume
-        source: postgres-data
-        target: /var/lib/postgresql/data
-    networks:
-      - network
-    profiles:
-      - dev
-      - prod
-  
-  frontend-dev:
-    build:
-      context: frontend/
-      dockerfile: Dockerfile
-    container_name: frontend-dev
-    restart: always
-    env_file:
-      - path: .env
-        required: true
-    volumes:
-      - ./frontend:/code
-    networks:
-      - network
-    depends_on:
-      - backend-dev
-    profiles:
-      - dev
-  
-  frontend-prod:
-    container_name: frontend-prod
-    image: ${DOCKER_USERNAME}/daily-energy-frontend:${TAG:-latest}
-    restart: unless-stopped
-    env_file:
-      - path: .env
-        required: true
-    #    volumes:
-    #      - ./frontend:/code
-    networks:
-      - network
-    depends_on:
-      - backend-prod
-    profiles:
-      - prod
-
-networks:
-  network:
-    name: network
-    driver: bridge
+      - postgres-data:/var/lib/postgresql/data
 
 volumes:
   postgres-data:
     name: postgres-data
-
-configs:
-  nginx-config-dev:
-    name: nginx-config-dev
-    file: ./nginx/dev.conf
-
-  nginx-config-prod:
-    name: nginx-config-prod
-    file: ./nginx/prod.conf.template

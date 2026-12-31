@@ -9,16 +9,18 @@ type ActionResponse struct {
 	ActivityName string            `json:"activity_name"`
 	Calories     int               `json:"calories"`
 	Type         models.ActionType `json:"type"`
+	MealNutritionFields
 }
 
 func ToActionResponse(a models.Action) ActionResponse {
 	return ActionResponse{
-		Id:           a.Id,
-		Utgid:        a.Utgid,
-		Date:         a.Date,
-		ActivityName: a.ActivityName,
-		Calories:     a.Calories,
-		Type:         a.Type,
+		Id:                  a.Id,
+		Utgid:               a.Utgid,
+		Date:                a.Date,
+		ActivityName:        a.ActivityName,
+		Calories:            a.Calories,
+		Type:                a.Type,
+		MealNutritionFields: MealNutritionFields(a.MealNutrition),
 	}
 }
 

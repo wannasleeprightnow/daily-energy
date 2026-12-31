@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 )
 
-func GenerateMessage(systemPrompt string, userPrompt string) ([]byte, error) {
+const ModelName = "inception/mercury-2.5"
+
+func GenerateMessage(systemPrompt string, userPrompt string, maxTokens ...int) ([]byte, error) {
 	requestBody := ChatRequest{
-		Model: "openrouter/cypher-alpha:free",
+		Model: ModelName,
 		Messages: []Message{
 			{
 				Role:    "system",
@@ -17,6 +19,9 @@ func GenerateMessage(systemPrompt string, userPrompt string) ([]byte, error) {
 				Content: userPrompt,
 			},
 		},
+	}
+	if len(maxTokens) > 0 {
+		requestBody.MaxTokens = maxTokens[0]
 	}
 
 	jsonData, err := json.Marshal(requestBody)

@@ -1,19 +1,33 @@
-FROM golang:1.24 AS builder
+# syntax=docker/dockerfile:1.7
+FROM golang:1.24-alpine AS builder
+
+ARG TARGETOS
+ARG TARGETARCH
+# Bound Go compiler memory on hosts with limited Docker resources.
+ARG GO_BUILD_MEMORY=1GiB
 
 WORKDIR /backend
 
+RUN apk add --no-cache ca-certificates
+
 COPY go.mod go.sum ./
 
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 
 COPY . .
 
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o main ./cmd/
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    GOMAXPROCS=1 GOMEMLIMIT=${GO_BUILD_MEMORY} GOGC=75 \
+    CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} \
+    go build -trimpath -buildvcs=false -ldflags="-s -w" -p=1 -o main ./cmd/
 
-FROM alpine:latest
+FROM gcr.io/distroless/static-debian12:nonroot
 
-WORKDIR /root/
+WORKDIR /app
 
-COPY --from=builder /backend/main .
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=builder --chown=nonroot:nonroot /backend/main ./main
 
-CMD ["./main"]
+EXPOSE 8080
+ENTRYPOINT ["/app/main"]

@@ -2,42 +2,102 @@ package config
 
 import (
 	"fmt"
-	"github.com/spf13/viper"
+	"net/url"
+	"os"
+	"strconv"
+	"strings"
 )
 
-type Prompt string
+const (
+	defaultDBPort  = 5432
+	defaultAPIPath = "https://openrouter.ai/api/v1/chat/completions"
+)
 
 type Config struct {
-	Debug            bool   `mapstructure:"DEBUG"`
-	DBHost           string `mapstructure:"DB_HOST"`
-	DBPort           int    `mapstructure:"DB_PORT"`
-	DBUsername       string `mapstructure:"DB_USERNAME"`
-	DBPassword       string `mapstructure:"DB_PASSWORD"`
-	DBName           string `mapstructure:"DB_NAME"`
-	TelegramBotToken string `mapstructure:"TELEGRAM_BOT_TOKEN"`
-	ApiPath          string `mapstructure:"API_PATH"`
-	ApiKey           string `mapstructure:"API_KEY"`
-	AllowOrigins     string `mapstructure:"ALLOW_ORIGINS"`
-	TelegramApiUrl   string
+	DBHost           string
+	DBPort           int
+	DBUsername       string
+	DBPassword       string
+	DBName           string
+	TelegramBotToken string
+	TelegramAPIURL   string
+	MiniAppURL       string
+	APIPath          string
+	APIKey           string
+	MealAIModel      string
+	AllowOrigins     string
 	CaloriesAnalyzer Prompt
-	FoodToAnalyze    Prompt
 	PlanGenerator    Prompt
 }
 
+// LoadConfig reads and validates the production environment configuration.
 func LoadConfig() (Config, error) {
-	var c Config
+	return loadConfig(os.Getenv)
+}
 
-	viper.AutomaticEnv()
-
-	err := viper.Unmarshal(&c)
-	if err != nil {
-		return c, fmt.Errorf("unable to decode into struct: %v", err)
+func loadConfig(getenv func(string) string) (Config, error) {
+	port := defaultDBPort
+	if value := strings.TrimSpace(getenv("DB_PORT")); value != "" {
+		parsed, err := strconv.Atoi(value)
+		if err != nil || parsed < 1 || parsed > 65535 {
+			return Config{}, fmt.Errorf("DB_PORT must be an integer between 1 and 65535")
+		}
+		port = parsed
 	}
-	c.TelegramApiUrl = fmt.Sprintf("https://api.telegram.org/bot%s", c.TelegramBotToken)
 
-	c.CaloriesAnalyzer = "You are an expert in the field of fitness, dieotology and healthy lifestyle. Answers in Russian. A person has contacted you for recommendations or an answer to a question on this topic. Answer politely and briefly."
-	c.FoodToAnalyze = "Provide the number of calories in a standard serving of"
-	c.PlanGenerator = "You are a professional sports nutritionist and fitness coach who creates personalized 7-day nutrition and workout plans.\n\nInput data is provided in the following format:\n\nGender (sex) – \"male\" or \"female\"\n\nDate of birth (birthdate) – format Unix timestamp (in seconds)\n\nWeight (weight) – in kilograms\n\nHeight (height) – in centimeters\n\nGoal (aim) – one of: \"lose_weight\", \"main_weight\", \"gain_weight\"\n\nPhysical activity (physical_activity) – one of: \"low\", \"medium\", \"high\"\n\nStart date (start_date) – Unix timestamp (in seconds) — the date from which the 7-day plan begins\n\nYour task is to:\n\nCalculate the user's daily calorie norm using the Mifflin-St Jeor equation:\n\nBMR = 10 × weight + 6.25 × height − 5 × age + 5 (for males)\n\nBMR = 10 × weight + 6.25 × height − 5 × age − 161 (for females)\n\nMultiply BMR by activity factor:\n\nlow: ×1.375\n\nmedium: ×1.55\n\nhigh: ×1.725\n\nAdjust for goal:\n\nlose_weight: −15% from maintenance\n\nmain_weight: no change\n\ngain_weight: +15% from maintenance\n\nGenerate a 7-day JSON plan starting from the provided start_date (and incrementing one day at a time — 86400 seconds) with:\n\n\"nutrition\": a dictionary of Unix timestamps (in seconds) as keys with:\n\ndaily calorie intake (rounded to an integer)\n\n2–3 short nutrition recommendations in Russian, aligned with the user’s profile and goal\n\n\"workouts\": a dictionary of Unix timestamps (in seconds) as keys with:\n\nestimated calories to burn\n\n2–3 workout recommendations in Russian, based on user’s fitness level and goal (e.g., type, duration, intensity)\n\nOutput strictly in the following JSON format:\n\njson\nКопировать\nРедактировать\n{\n\"nutrition\": {\n\"UNIX_TIMESTAMP\": {\n\"calories\": int,\n\"recommendations\": [\"string\", ...]\n},\n...\n},\n\"workouts\": {\n\"UNIX_TIMESTAMP\": {\n\"calories\": int,\n\"recommendations\": [\"string\", ...]\n},\n...\n}\n}\nAdditional requirements:\n\nPlan must cover 7 consecutive days starting from start_date\n\nAll numbers must be rounded to integers\n\nAll keys in the output JSON must be Unix timestamps (in seconds)\n\nAll recommendations must be written in Russian\n\nDo not include any explanations, headers, or extra text — output strictly valid JSON only"
+	config := Config{
+		DBHost:           strings.TrimSpace(getenv("DB_HOST")),
+		DBPort:           port,
+		DBUsername:       strings.TrimSpace(getenv("DB_USERNAME")),
+		DBPassword:       getenv("DB_PASSWORD"),
+		DBName:           strings.TrimSpace(getenv("DB_NAME")),
+		TelegramBotToken: strings.TrimSpace(getenv("TELEGRAM_BOT_TOKEN")),
+		MiniAppURL:       strings.TrimSpace(getenv("MINI_APP_URL")),
+		APIPath:          strings.TrimSpace(getenv("API_PATH")),
+		APIKey:           strings.TrimSpace(getenv("API_KEY")),
+		MealAIModel:      strings.TrimSpace(getenv("MEAL_AI_MODEL")),
+		AllowOrigins:     strings.TrimSpace(getenv("ALLOW_ORIGINS")),
+		CaloriesAnalyzer: caloriesAnalyzerPrompt,
+		PlanGenerator:    planGeneratorPrompt,
+	}
 
-	return c, nil
+	if config.APIPath == "" {
+		config.APIPath = defaultAPIPath
+	}
+	if config.MealAIModel == "" {
+		config.MealAIModel = "openai/gpt-4.1-mini"
+	}
+	if config.AllowOrigins == "" && config.MiniAppURL != "" {
+		origin, err := originFromURL(config.MiniAppURL)
+		if err != nil {
+			return Config{}, fmt.Errorf("MINI_APP_URL: %w", err)
+		}
+		config.AllowOrigins = origin
+	}
+	config.TelegramAPIURL = "https://api.telegram.org/bot" + config.TelegramBotToken
+
+	for _, required := range []struct {
+		name  string
+		value string
+	}{
+		{name: "DB_HOST", value: config.DBHost},
+		{name: "DB_USERNAME", value: config.DBUsername},
+		{name: "DB_PASSWORD", value: config.DBPassword},
+		{name: "DB_NAME", value: config.DBName},
+		{name: "TELEGRAM_BOT_TOKEN", value: config.TelegramBotToken},
+	} {
+		if required.value == "" {
+			return Config{}, fmt.Errorf("%s is required", required.name)
+		}
+	}
+
+	return config, nil
+}
+
+func originFromURL(rawURL string) (string, error) {
+	parsed, err := url.ParseRequestURI(rawURL)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return "", fmt.Errorf("must be an absolute URL with a scheme and host")
+	}
+	return parsed.Scheme + "://" + parsed.Host, nil
 }

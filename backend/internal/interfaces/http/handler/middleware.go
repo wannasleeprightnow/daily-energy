@@ -1,15 +1,30 @@
 package handler
 
 import (
+	"encoding/base64"
 	"github.com/gin-gonic/gin"
 	"github.com/isiyar/daily-energy/backend/pkg/validator"
 	"log"
 	"net/http"
+	"strings"
 )
 
 func TelegramAuthMiddleware(botToken string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		initData := c.GetHeader("initData")
+		if initData == "" && c.IsWebsocket() {
+			for _, protocol := range strings.Split(c.GetHeader("Sec-WebSocket-Protocol"), ",") {
+				protocol = strings.TrimSpace(protocol)
+				const prefix = "daily-energy-initdata."
+				if strings.HasPrefix(protocol, prefix) {
+					decoded, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(protocol, prefix))
+					if err == nil {
+						initData = string(decoded)
+					}
+					break
+				}
+			}
+		}
 		if initData == "" {
 			log.Println("Missing initData header")
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "missing initData"})
