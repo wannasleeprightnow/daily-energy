@@ -13,6 +13,7 @@ import { formatClock } from "@/lib/dates";
  */
 
 const CARD_BG = "#272727";
+const gramsFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 });
 
 /**
  * One horizontal action/food row — 292×40 r15 `#383838`.
@@ -30,16 +31,16 @@ export function ActionRow({
   index?: number;
 }) {
   const nutrition = action.type === "Food" ? [
-    action.weight_grams == null ? null : `${action.weight_grams} г`,
-    action.protein_grams == null ? null : `Б ${action.protein_grams}`,
-    action.fat_grams == null ? null : `Ж ${action.fat_grams}`,
-    action.carb_grams == null ? null : `У ${action.carb_grams}`,
-  ].filter(Boolean).join(" · ") : "";
+    action.weight_grams == null ? null : `${gramsFormat.format(action.weight_grams)} г`,
+    action.protein_grams == null ? null : `Б ${gramsFormat.format(action.protein_grams)}`,
+    action.fat_grams == null ? null : `Ж ${gramsFormat.format(action.fat_grams)}`,
+    action.carb_grams == null ? null : `У ${gramsFormat.format(action.carb_grams)}`,
+  ].filter((value): value is string => value !== null) : [];
 
   return (
     <m.li
       animate="visible"
-      className={`flex w-full items-center gap-3 rounded-card ${compact ? "min-h-[40px] bg-surface2 px-[14px] py-1.5" : "min-h-[40px] bg-[#383838] px-4 py-2"}`}
+      className={`grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-card ${compact ? "min-h-[40px] bg-surface2 px-[14px] py-2" : "min-h-[40px] bg-[#383838] px-4 py-2"}`}
       custom={index}
       initial="hidden"
       variants={listItemVariants}
@@ -49,11 +50,15 @@ export function ActionRow({
       </span>
       <div className={`min-w-0 flex-1 text-on ${compact ? "text-[16px] leading-5" : "text-bodySm"}`}>
         <div className="truncate">{action.activity_name}</div>
-        {nutrition && <div className="break-words text-[12px] leading-4 text-on/75">{nutrition}</div>}
       </div>
       <span className={`shrink-0 text-on/80 tabular-nums ${compact ? "text-[16px] leading-5" : "text-bodySm"}`}>
         {action.calories} ккал
       </span>
+      {nutrition.length > 0 && (
+        <div className="col-span-3 flex items-center justify-between gap-1 text-[12px] leading-4 text-on/75 tabular-nums">
+          {nutrition.map((value) => <span key={value} className="whitespace-nowrap">{value}</span>)}
+        </div>
+      )}
     </m.li>
   );
 }

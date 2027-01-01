@@ -118,7 +118,7 @@ export function DayContent({ utgid, mode }: DayContentProps) {
   const isActivity = activityType === "Activity";
 
   return (
-    <div className="flex min-h-full flex-col px-6 pt-5">
+    <div className="flex min-h-full flex-1 flex-col px-6 pt-5">
       <DayHeader
         kind={activityType}
         title={title}
@@ -130,7 +130,7 @@ export function DayContent({ utgid, mode }: DayContentProps) {
         }
       />
 
-      <div className="mt-5 flex flex-1 flex-col gap-4 pb-24">
+      <div className="mt-5 flex flex-1 flex-col gap-4">
         <section className="rounded-card bg-[#272727] p-[14px]">
           {showPlanLoading ? (
             <PlanLoading />
@@ -162,7 +162,7 @@ export function DayContent({ utgid, mode }: DayContentProps) {
         {!isActivity && mode === "today" && (
           <DailyMacros actions={actions} goals={user ? resolveMacroGoals(user, target) : {}} />
         )}
-        <section className="rounded-card bg-[#272727] p-[14px]">
+        <section className="flex flex-1 flex-col rounded-card bg-[#272727] p-[14px]">
           <HistorySection
             compact
             actions={actions}
@@ -196,7 +196,7 @@ function HistorySection({
   compact?: boolean;
 }) {
   return (
-    <div className={compact ? "" : "rounded-card bg-[#272727]"}>
+    <div className={compact ? "flex flex-1 flex-col" : "rounded-card bg-[#272727]"}>
       <div className={`flex items-center justify-between ${compact ? "px-0" : "px-4"} pt-1`}>
         <h2 className={compact ? "text-[24px] font-medium leading-8 text-[#858585]" : "text-body font-medium text-on/80"}>
           История
@@ -212,7 +212,7 @@ function HistorySection({
       </div>
       <div
         aria-label={compact ? "История за день" : undefined}
-        className={compact ? "activity-history-scroll max-h-[220px] overflow-y-auto overscroll-contain pr-2" : ""}
+        className={compact ? "flex-1" : ""}
       >
         {actionsLoading ? (
           <CardLoading />
