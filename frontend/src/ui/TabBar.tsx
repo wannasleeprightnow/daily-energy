@@ -24,18 +24,16 @@ interface TabBarProps {
 export function TabBar({ left, center, right, className }: TabBarProps) {
   return (
     <nav
+      aria-label="Основная навигация"
       className={clsx(
-        "fixed inset-x-0 bottom-0 z-30 mx-auto grid w-full max-w-app grid-cols-3 items-center",
-        "border-t border-white/5 bg-[#212121] px-5 pt-3",
+        "tab-bar fixed inset-x-0 bottom-0 z-30 mx-auto grid w-full max-w-app grid-cols-3 items-center",
+        "border-t border-white/10 bg-bg",
         className,
       )}
-      style={{
-        paddingBottom: "max(0.75rem, env(safe-area-inset-bottom, 0px))",
-      }}
     >
-      <div className="flex justify-start">{left}</div>
+      <div className="flex justify-center">{left}</div>
       <div className="flex justify-center">{center}</div>
-      <div className="flex justify-end">{right}</div>
+      <div className="flex justify-center">{right}</div>
     </nav>
   );
 }
@@ -52,11 +50,10 @@ export function NavItem({ label, icon, active = false, onClick }: NavItemProps) 
   return (
     <GhostButton
       aria-current={active ? "page" : undefined}
-      className={clsx("flex flex-col items-center gap-1")}
-      style={{ color: active ? "#ffffff" : "#666666" }}
+      className={clsx("flex min-w-[72px] flex-col items-center gap-0.5", active ? "text-on" : "text-muted")}
       onClick={onClick}
     >
-      <span className="flex h-10 w-10 items-center justify-center">
+      <span className="flex h-8 w-8 items-center justify-center">
         {/* Active tab pops gently: transform-only spring on one small node. */}
         <m.span
           animate={{ scale: active ? 1.12 : 1 }}

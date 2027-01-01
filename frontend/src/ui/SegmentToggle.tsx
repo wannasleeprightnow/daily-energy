@@ -27,7 +27,7 @@ export function SegmentToggle<T extends string>({
   className,
 }: SegmentToggleProps<T>) {
   return (
-    <div className={clsx("inline-flex rounded-card bg-surface p-1", className)}>
+    <div aria-label="Раздел дневника" className={clsx("flex w-full rounded-card bg-surface p-1", className)} role="group">
       {items.map((item) => {
         const active = item.value === value;
 
@@ -36,11 +36,11 @@ export function SegmentToggle<T extends string>({
             key={item.value}
             aria-pressed={active}
             className={clsx(
-              "flex min-h-10 min-w-11 items-center justify-center gap-2 px-3 text-bodySm font-medium transition-colors",
-              "rounded-card border focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+              "flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 px-3 text-bodySm font-medium transition-colors active:bg-surface2",
+              "rounded-card border",
               active
-                ? "border-accent bg-transparent text-on shadow-[0_0_6px_rgba(240,134,41,0.4)]"
-                : "border-transparent bg-transparent text-on",
+                ? "border-accent bg-field text-on"
+                : "border-transparent bg-transparent text-muted",
             )}
             type="button"
             onClick={() => onChange(item.value)}

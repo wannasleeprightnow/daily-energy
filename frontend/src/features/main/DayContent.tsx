@@ -2,7 +2,6 @@ import type { ActionResponse, ActionType } from "@/api/types";
 
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { m } from "framer-motion";
 
 import {
   ActionList,
@@ -14,7 +13,8 @@ import {
 import { AddEntrySheet } from "./AddEntrySheet";
 import { DailyMacros } from "./DailyMacros";
 
-import { springs } from "@/ui/motion";
+import { SegmentToggle } from "@/ui";
+import { QueryNotice } from "@/ui/QueryNotice";
 import { useActions } from "@/hooks/useActions";
 import { useIsEnsuringPlan, useIsRefreshingFuturePlan, usePlans } from "@/hooks/usePlans";
 import { useUser } from "@/hooks/useUser";
@@ -27,7 +27,6 @@ import runningIcon from "@/assets/icons/running.svg";
 import {
   dayRange,
   formatDateWithMonth,
-  formatShortDate,
   nowStartOfDay,
 } from "@/lib/dates";
 
@@ -81,12 +80,12 @@ export function DayContent({ utgid, mode }: DayContentProps) {
   }, [mode, stored, utgid]);
 
   const range = useMemo(() => dayRange(anchor), [anchor]);
-  const { data: actions, isLoading: actionsLoading } = useActions(
+  const { data: actions, isLoading: actionsLoading, isError: actionsError, refetch: retryActions } = useActions(
     utgid,
     range,
     activityType,
   );
-  const { data: plans, isLoading: plansLoading } = usePlans(
+  const { data: plans, isLoading: plansLoading, isError: plansError, refetch: retryPlans } = usePlans(
     utgid,
     range,
     activityType,
@@ -108,8 +107,8 @@ export function DayContent({ utgid, mode }: DayContentProps) {
       ? plans[0].calories_to_consume
       : plans[0].calories_to_burn
     : null;
-  const consumed = (actions || []).reduce((s, a) => s + a.calories, 0);
-  const remaining = target === null ? null : activityType === "Food" ? target - consumed : Math.max(0, target - consumed);
+  const consumed = actions === undefined ? null : actions.reduce((s, a) => s + a.calories, 0);
+  const remaining = target === null || consumed === null ? null : activityType === "Food" ? target - consumed : Math.max(0, target - consumed);
   const recommendation = plans?.[0]?.recommendation.trim();
 
   const isAnchorToday =
@@ -118,18 +117,19 @@ export function DayContent({ utgid, mode }: DayContentProps) {
     anchor.getDate() === today.getDate();
   const title =
     mode === "today" || (mode === "plan" && isAnchorToday)
-      ? "Сегодняшний план"
+      ? "Сегодня"
       : mode === "history"
-        ? `История за ${formatShortDate(anchor.getTime() / 1000)}`
-        : `План на ${formatShortDate(anchor.getTime() / 1000)}`;
+         ? "История"
+         : "План";
   const isActivity = activityType === "Activity";
 
   return (
-    <div className="flex min-h-full flex-1 flex-col px-6 pt-5">
+    <div className="flex min-h-full flex-1 flex-col px-5 pt-6">
       <DayHeader
+        date={formatDateWithMonth(anchor.getTime() / 1000)}
         kind={activityType}
         title={title}
-        onCalendar={() => navigate("/calendar")}
+        onCalendar={() => navigate("/calendar", { state: { kind: activityType } })}
         onKindChange={(k) =>
           navigate(`/${mode}/${k === "Food" ? "food" : "activity"}`, {
             replace: false,
@@ -138,8 +138,9 @@ export function DayContent({ utgid, mode }: DayContentProps) {
       />
 
       <div className="mt-5 flex flex-1 flex-col gap-4">
-        <section className="rounded-card bg-[#272727] p-[14px]">
-          {showPlanLoading ? (
+        {plansError && <QueryNotice retry={() => void retryPlans()}>{plans ? "Не удалось обновить план. Показаны сохранённые данные." : "Не удалось загрузить план."}</QueryNotice>}
+        <section className="rounded-card bg-card p-4">
+          {showPlanLoading && !plansError ? (
             <PlanLoading />
           ) : (
             <>
@@ -147,15 +148,16 @@ export function DayContent({ utgid, mode }: DayContentProps) {
                 <img
                   alt=""
                   aria-hidden="true"
-                  className={isActivity ? "h-[100px] w-[75px] object-contain" : "h-[100px] w-[67px] object-contain"}
+                  className="h-16 w-12 shrink-0 object-contain"
                   src={isActivity ? runningIcon : foodIcon}
                 />
                 <ProgressRingBlock
                   showConsumedProgress
                   isLoading={false}
                   remaining={remaining}
-                  size={150}
+                  size={132}
                   target={target}
+                  unavailableLabel={actions === undefined && target !== null ? "Нет данных о записях" : plansError ? "План недоступен" : undefined}
                 />
               </div>
               {recommendation && (
@@ -166,10 +168,12 @@ export function DayContent({ utgid, mode }: DayContentProps) {
             </>
           )}
         </section>
-        {!isActivity && mode === "today" && (
+        {!isActivity && mode === "today" && actions !== undefined && (
           <DailyMacros actions={actions} goals={user ? resolveMacroGoals(user, target) : {}} />
         )}
-        <section className="flex flex-1 flex-col rounded-card bg-[#272727] p-[14px]">
+        <section className="flex flex-1 flex-col rounded-card bg-card p-4">
+          {actionsError && <QueryNotice retry={() => void retryActions()}>{actions ? "Не удалось обновить записи. Показаны сохранённые данные." : "Не удалось загрузить записи."}</QueryNotice>}
+          {(!actionsError || actions !== undefined) && (
           <HistorySection
             compact
             actions={actions}
@@ -177,6 +181,7 @@ export function DayContent({ utgid, mode }: DayContentProps) {
             onAdd={() => openEntry()}
             onEdit={openEntry}
           />
+          )}
         </section>
       </div>
 
@@ -187,7 +192,6 @@ export function DayContent({ utgid, mode }: DayContentProps) {
         open={addOpen}
         type={activityType}
         utgid={utgid}
-        onCalendar={() => navigate("/calendar")}
         onClose={() => setAddOpen(false)}
       />
     </div>
@@ -210,16 +214,17 @@ function HistorySection({
   return (
     <div className={compact ? "flex flex-1 flex-col" : "rounded-card bg-[#272727]"}>
       <div className={`flex items-center justify-between ${compact ? "px-0" : "px-4"} pt-1`}>
-        <h2 className={compact ? "text-[24px] font-medium leading-8 text-[#858585]" : "text-body font-medium text-on/80"}>
-          История
+        <h2 className="text-h2 text-on">
+          Записи
         </h2>
         <button
           aria-label="Добавить"
-          className="flex h-10 w-10 items-center justify-center"
+          className="flex min-h-12 items-center justify-center gap-2 rounded-input px-2 text-bodySm text-accent active:bg-surface"
           type="button"
           onClick={onAdd}
         >
-          <img alt="" aria-hidden="true" className={compact ? "h-[29px] w-[29px]" : "h-[22px] w-[22px]"} src={plusIcon} />
+          <img alt="" aria-hidden="true" className="h-5 w-5" src={plusIcon} />
+          <span>Добавить</span>
         </button>
       </div>
       <div
@@ -229,7 +234,7 @@ function HistorySection({
         {actionsLoading ? (
           <CardLoading />
         ) : (
-          <ActionList actions={actions} compact={compact} emptyLabel="Тут пока ничего:)" onEdit={onEdit} />
+          <ActionList actions={actions} compact={compact} emptyLabel="Записей пока нет. Нажми «Добавить», чтобы начать." onEdit={onEdit} />
         )}
       </div>
     </div>
@@ -238,74 +243,34 @@ function HistorySection({
 
 function DayHeader({
   title,
+  date,
   kind,
   onKindChange,
   onCalendar,
 }: {
   title: string;
+  date: string;
   kind: ActionType;
   onKindChange: (k: ActionType) => void;
   onCalendar: () => void;
 }) {
   return (
     <div>
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <h1 className="max-w-[260px] text-[32px] font-medium leading-[37px] text-on">
-          {title}
-        </h1>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-h1 text-on">{title}</h1>
+          <p className="mt-1 text-bodySm text-muted">{date}</p>
+        </div>
         <button
           aria-label="Календарь"
           className="flex h-11 w-11 shrink-0 items-center justify-center"
           type="button"
           onClick={onCalendar}
         >
-          <img alt="" aria-hidden="true" className="h-[36px] w-[36px]" src={calendarIcon} />
+          <img alt="" aria-hidden="true" className="h-7 w-7" src={calendarIcon} />
         </button>
       </div>
-      <ToggleTabs value={kind} onChange={onKindChange} />
-    </div>
-  );
-}
-
-function ToggleTabs({
-  value,
-  onChange,
-}: {
-  value: ActionType;
-  onChange: (k: ActionType) => void;
-}) {
-  const items: { value: ActionType; label: string }[] = [
-    { value: "Activity", label: "Активность" },
-    { value: "Food", label: "Питание" },
-  ];
-
-  return (
-    <div className="inline-flex rounded-card bg-surface p-1">
-      {items.map((it) => {
-        const active = value === it.value;
-
-        return (
-          <button
-            key={it.value}
-            aria-pressed={active}
-            className="relative min-h-11 rounded-card px-[18px] text-[18px] font-medium text-on"
-            type="button"
-            onClick={() => onChange(it.value)}
-          >
-            {/* Sliding active indicator: a single element moves between tabs
-                via layoutId — transform-only, GPU-composited. */}
-            {active && (
-              <m.span
-                aria-hidden
-                className="absolute inset-0 rounded-card bg-[#303030] ring-1 ring-[#a35b22] shadow-[0_0_5px_rgba(240,134,41,0.7)]"
-                layoutId="day-tabs-indicator"
-                transition={springs.snappy}
-              />
-            )}
-            <span className="relative">{it.label}</span>
-          </button>
-        );
-      })}
+      <SegmentToggle items={[{ value: "Food", label: "Питание" }, { value: "Activity", label: "Активность" }]} value={kind} onChange={onKindChange} />
     </div>
   );
 }

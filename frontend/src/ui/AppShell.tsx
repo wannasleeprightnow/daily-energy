@@ -24,10 +24,10 @@ export function AppShell({
 }: AppShellProps) {
   return (
     <div
-      className={clsx("app-root flex flex-col", className)}
+      className="app-root flex flex-col"
       {...rest}
     >
-      {children}
+      <div className={clsx("flex min-h-0 flex-1 flex-col", className)}>{children}</div>
       {withTabBar && (
         <div
           aria-hidden

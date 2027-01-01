@@ -18,7 +18,7 @@ export function WeightStep(props: WeightStepProps) {
       {...props}
       max={LIMITS.weight.max}
       min={LIMITS.weight.min}
-      title="Ваш вес (в кг):"
+      title="Твой вес, кг"
       unit="кг"
     />
   );
@@ -40,7 +40,7 @@ export function HeightStep(props: HeightStepProps) {
       {...props}
       max={LIMITS.height.max}
       min={LIMITS.height.min}
-      title="Ваш рост (в см):"
+      title="Твой рост, см"
       unit="см"
     />
   );

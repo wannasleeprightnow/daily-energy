@@ -67,12 +67,12 @@ export function BirthdayStep({
       showBack
       canContinue={!!value}
       step={step}
-      title="Ваша дата рождения"
+      title="Твоя дата рождения"
       total={total}
       onBack={onBack}
       onNext={onNext}
     >
-      <div className="flex justify-between gap-2 overflow-hidden">
+      <div className="flex justify-between gap-1">
         {wheels.map((w, i) => (
           <WheelColumn
             key={i}

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, m } from "framer-motion";
+import { useLocation } from "react-router-dom";
 
 import { WEEKDAYS_RU } from "./labels";
 
@@ -13,6 +14,7 @@ import {
 import { MONTHS_RU } from "@/constants";
 import { writeDayPick } from "@/features/main/DayContent";
 import { haptic } from "@/lib/telegram";
+import { useTelegramBack } from "@/app/Navigation";
 
 interface CalendarPageProps {
   utgid: number;
@@ -31,6 +33,10 @@ interface CalendarPageProps {
  */
 export function CalendarPage({ utgid }: CalendarPageProps) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const originKind = (location.state as { kind?: string } | null)?.kind === "Activity" ? "activity" : "food";
+
+  useTelegramBack(() => navigate(-1), true, 10);
   const today = useMemo(() => new Date(), []);
   const [view, setView] = useState(
     () => new Date(today.getFullYear(), today.getMonth(), 1),
@@ -60,17 +66,18 @@ export function CalendarPage({ utgid }: CalendarPageProps) {
     const isPast =
       date.getTime() <
       new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-    const mode: "history" | "plan" = isPast ? "history" : "plan";
+    const isToday = date.getTime() === new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    const mode: "today" | "history" | "plan" = isToday ? "today" : isPast ? "history" : "plan";
 
     writeDayPick(utgid, date, mode);
-    void navigate(`/${mode}/food`);
+    void navigate(`/${mode}/${originKind}`);
     haptic("success");
   };
 
   return (
-    <div className="flex flex-col px-6 pt-5">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-h1 text-on">
+    <div className="flex flex-col px-1 pt-6">
+      <div className="mb-4 flex items-center justify-between gap-2 px-4">
+        <h1 className="min-w-0 text-h2 text-on">
           {MONTHS_RU[view.getMonth()]} {view.getFullYear()}
         </h1>
 
@@ -79,12 +86,12 @@ export function CalendarPage({ utgid }: CalendarPageProps) {
         </GhostButton>
       </div>
 
-      <div className="mt-5 flex w-full flex-col rounded-card bg-[#272727] px-4 py-5">
-        <div className="mb-3 grid grid-cols-7 gap-1">
+      <div className="mt-4 flex w-full flex-col rounded-card bg-card py-4">
+        <div className="mb-3 grid grid-cols-7">
           {WEEKDAYS_RU.map((wd) => (
             <span
               key={wd}
-              className="text-center text-[22px] font-medium leading-[28px] text-on"
+              className="text-center text-caption font-medium text-muted"
             >
               {wd}
             </span>
@@ -111,9 +118,10 @@ export function CalendarPage({ utgid }: CalendarPageProps) {
               return (
                 <button
                   key={cell.toISOString()}
-                  aria-label={cell.toDateString()}
+                  aria-current={cell.toDateString() === today.toDateString() ? "date" : undefined}
+                  aria-label={cell.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" })}
                   aria-pressed={isSelected}
-                  className="flex h-11 items-center justify-center transition-transform duration-150 active:scale-90"
+                  className="flex min-h-11 min-w-0 items-center justify-center rounded-input transition-colors active:bg-surface"
                   type="button"
                   onClick={() => pickDay(cell)}
                 >
@@ -132,7 +140,7 @@ export function CalendarPage({ utgid }: CalendarPageProps) {
           </m.div>
         </AnimatePresence>
 
-        <div className="mt-4 flex items-center justify-between">
+        <div className="mt-4 flex items-center justify-between px-4">
           <GhostButton aria-label="Предыдущий месяц" onClick={() => shiftMonth(-1)}>
             <ArrowLeftIcon size={27} />
           </GhostButton>

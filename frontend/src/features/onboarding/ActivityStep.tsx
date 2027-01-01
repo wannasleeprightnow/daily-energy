@@ -60,7 +60,7 @@ export function ActivityStep({
       showBack
       canContinue={!!selected}
       step={step}
-      title="Ваш уровень физ. активности"
+      title="Твой уровень активности"
       total={total}
       onBack={onBack}
       onNext={onNext}
@@ -82,7 +82,7 @@ export function ActivityStep({
             </span>
             <span className="flex flex-col">
               <span className="text-body font-medium">{o.title}</span>
-              <span className="text-subtitle text-on/70">{o.subtitle}</span>
+              <span className="text-caption text-muted">{o.subtitle}</span>
             </span>
           </OptionButton>
         );

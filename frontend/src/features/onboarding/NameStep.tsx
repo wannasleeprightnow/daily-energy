@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useId, useState } from "react";
 
 import { OnboardingLayout } from "./OnboardingLayout";
 
 import { Input } from "@/ui";
+import { useLeaveGuard } from "@/app/Navigation";
 
 interface NameStepProps {
   onNext: (name: string) => void;
@@ -21,27 +22,29 @@ export function NameStep({
   initialName = "",
 }: NameStepProps) {
   const [name, setName] = useState(initialName.slice(0, 50));
-  const inputRef = useRef<HTMLInputElement>(null);
+  const id = useId();
   const canContinue = name.trim().length > 0 && name.trim().length <= 50;
 
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
+  useLeaveGuard(name !== initialName);
+
 
   return (
     <OnboardingLayout
       showBack
       canContinue={canContinue}
       step={step}
-      title="Как вас зовут?"
+      title="Как тебя зовут?"
       total={total}
       onBack={onBack}
       onNext={() => canContinue && onNext(name.trim())}
     >
       <Input
-        ref={inputRef}
+        aria-label="Имя"
+        autoComplete="name"
+        id={id}
         maxLength={50}
         placeholder="Имя"
+        sizeVariant="large"
         value={name}
         onChange={(e) => setName(e.target.value)}
       />

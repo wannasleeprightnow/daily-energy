@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 
 import {
   draftToProfile,
@@ -19,6 +20,7 @@ import { springs, stepVariants } from "@/ui/motion";
 import { AppShell } from "@/ui/AppShell";
 import { colors } from "@/design/tokens";
 import { haptic } from "@/lib/telegram";
+import { useLeaveGuard, useNavigationGuard } from "@/app/Navigation";
 
 const TOTAL_STEPS = 7;
 
@@ -36,12 +38,17 @@ interface OnboardingPageProps {
  * which re-renders the root App into the main shell.
  */
 export function OnboardingPage({ name }: OnboardingPageProps) {
+  const navigate = useNavigate();
+  const { requestLeave } = useNavigationGuard();
   const store = useOnboardingStore();
   const { draft, ...actions } = store();
+  const [initialDraft] = useState(() => JSON.stringify(draft));
   const [step, setStep] = useState(0);
   /** Slide direction for the step transition: 1 = forward, -1 = back. */
   const [direction, setDirection] = useState(1);
   const createUser = useCreateUser();
+
+  useLeaveGuard(JSON.stringify(draft) !== initialDraft, createUser.isPending);
 
   const goNext = () => {
     setDirection(1);
@@ -100,10 +107,10 @@ export function OnboardingPage({ name }: OnboardingPageProps) {
         >
           {step === 0 && (
             <NameStep
-              initialName={name ?? ""}
+              initialName={draft.name || name || ""}
               step={step}
               total={TOTAL_STEPS}
-              onBack={() => window.history.back()}
+              onBack={() => requestLeave(() => navigate("/"))}
               onNext={(v) => {
                 actions.setName(v);
                 goNext();

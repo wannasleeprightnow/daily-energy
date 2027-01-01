@@ -11,7 +11,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantClasses: Record<Variant, string> = {
-  primary: "bg-accent text-on hover:bg-accent-soft",
+  primary: "bg-accent text-on-accent hover:bg-accent-soft active:bg-accent-soft",
   ghost: "bg-transparent text-on",
   surface: "bg-surface2 text-on hover:bg-surface",
   outline: "border border-accent bg-surface text-on hover:bg-surface2",
@@ -33,7 +33,7 @@ export function Button({
       className={clsx(
         "flex items-center justify-center gap-2 rounded-pill",
         "transition-[transform,background-color,opacity] duration-150 active:scale-[0.97]",
-        "min-h-11 min-w-11 select-none disabled:opacity-40",
+        "min-h-12 min-w-12 select-none disabled:opacity-40 disabled:active:scale-100",
         variantClasses[variant],
         fullWidth && "w-full",
         className,
@@ -55,7 +55,7 @@ export function GhostButton({
   return (
     <button
       className={clsx(
-        "flex min-h-11 min-w-11 items-center justify-center text-on",
+        "flex min-h-11 min-w-11 items-center justify-center",
         "transition-[transform,opacity] duration-150 active:scale-90 active:opacity-60 disabled:opacity-40",
         className,
       )}
@@ -79,7 +79,7 @@ export function IconPillButton({
   return (
     <button
       className={clsx(
-        "flex min-h-11 items-center justify-center gap-2 rounded-card bg-accent px-4 text-bodySm font-medium text-on",
+        "flex min-h-12 items-center justify-center gap-2 rounded-card bg-accent px-4 text-bodySm font-medium text-on-accent",
         "transition-[transform,background-color,opacity] duration-150 active:scale-[0.97] active:bg-accent-soft disabled:opacity-40",
         className,
       )}

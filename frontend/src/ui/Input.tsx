@@ -2,7 +2,8 @@ import { forwardRef, type InputHTMLAttributes } from "react";
 import clsx from "clsx";
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
-  /** Placeholder text colour follows Figma (fs32, `#4a4a4a`). */
+  appearance?: "surface" | "field";
+  sizeVariant?: "default" | "large";
 }
 
 /**
@@ -10,13 +11,15 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
  * Font is fs32 to match the onboarding "Имя" field.
  */
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  function Input({ className, ...rest }, ref) {
+  function Input({ className, appearance = "surface", sizeVariant = "default", ...rest }, ref) {
     return (
       <input
         ref={ref}
         className={clsx(
-          "w-full rounded-card bg-surface px-5 py-4 text-h2 text-on",
-          "placeholder:text-surface2 focus:outline-none",
+          "min-h-12 w-full min-w-0 rounded-input border border-transparent px-3 py-3 text-body text-on",
+          "placeholder:text-muted focus-visible:border-accent aria-[invalid=true]:border-danger",
+          appearance === "field" ? "bg-field" : "bg-surface",
+          sizeVariant === "large" && "min-h-16 text-h3",
           className,
         )}
         {...rest}

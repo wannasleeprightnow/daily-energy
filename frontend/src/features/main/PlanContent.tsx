@@ -4,7 +4,7 @@ import type { ActionResponse } from "@/api/types";
 import { m } from "framer-motion";
 
 import { AnimatedNumber, EmptyState, ProgressRing, Spinner } from "@/ui";
-import { fadeInUp, listItemVariants } from "@/ui/motion";
+import { listItemVariants } from "@/ui/motion";
 import { formatClock } from "@/lib/dates";
 import { MACROS } from "@/lib/nutrition";
 
@@ -24,7 +24,6 @@ const gramsFormat = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 })
  */
 export function ActionRow({
   action,
-  compact = false,
   index = 0,
   onEdit,
 }: {
@@ -33,23 +32,21 @@ export function ActionRow({
   index?: number;
   onEdit?: (action: ActionResponse) => void;
 }) {
-  const rowClassName = `grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-card text-left ${compact ? "min-h-[40px] bg-surface2 px-[14px] py-2" : "min-h-[40px] bg-[#383838] px-4 py-2"}`;
+  const rowClassName = `grid min-h-12 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-card bg-surface px-3 py-3 text-left ${onEdit && action.type === "Food" ? "active:bg-surface2" : ""}`;
   const content = (
     <>
-      <span className={`${compact ? "w-[46px] text-[16px] leading-5" : "w-[52px] text-bodySm"} shrink-0 text-on/80 tabular-nums`}>
+      <span className="text-caption text-muted tabular-nums">
         {formatClock(action.date)}
       </span>
-      <span className={`min-w-0 truncate text-on ${compact ? "text-[16px] leading-5" : "text-bodySm"}`}>
-        {action.activity_name}
-      </span>
-      <span className={`shrink-0 text-on/80 tabular-nums ${compact ? "text-[16px] leading-5" : "text-bodySm"}`}>
+      <span className="text-caption text-muted tabular-nums">
         {action.calories} ккал
       </span>
+      <span className="col-span-2 min-w-0 break-words text-bodySm text-on [overflow-wrap:anywhere]">{action.activity_name}</span>
       {action.type === "Food" && (
-        <span className="col-span-3 space-y-0.5 pt-1 text-[14px] leading-5 text-on/75 tabular-nums">
-          {action.weight_grams != null && <span className="block">Вес: {gramsFormat.format(action.weight_grams)} г</span>}
+        <span className="col-span-2 flex flex-wrap gap-x-3 gap-y-1 text-caption text-muted tabular-nums">
+          {action.weight_grams != null && <span>Вес: {gramsFormat.format(action.weight_grams)} г</span>}
           {MACROS.map(({ key, label }) => (
-            <span key={key} className="block">{label}: {action[key] == null ? "—" : `${gramsFormat.format(action[key])} г`}</span>
+             <span key={key}>{label}: {action[key] == null ? "—" : `${gramsFormat.format(action[key])} г`}</span>
           ))}
         </span>
       )}
@@ -105,6 +102,7 @@ export function ProgressRingBlock({
   size = 126,
   showConsumedProgress = false,
   mutedProgress = false,
+  unavailableLabel = "План не создан",
 }: {
   remaining: number | null;
   target: number | null;
@@ -112,6 +110,7 @@ export function ProgressRingBlock({
   size?: number;
   showConsumedProgress?: boolean;
   mutedProgress?: boolean;
+  unavailableLabel?: string;
 }) {
   const fraction = remaining === null || !target ? 0 : remaining / target;
   const progress = Math.max(0, Math.min(1, showConsumedProgress ? 1 - fraction : fraction));
@@ -128,7 +127,7 @@ export function ProgressRingBlock({
         {isLoading ? (
           "Загрузка…"
         ) : remaining === null ? (
-          "План не создан"
+          unavailableLabel
         ) : (
           <>
             <AnimatedNumber value={Math.abs(remaining)} /> ккал
@@ -142,19 +141,12 @@ export function ProgressRingBlock({
 }
 
 /** The "Совет от ИИ-помощника" card — 292×118 r15 `#d9d9d9`. */
-export function AiAdviceCard({ children, large = false }: { children: ReactNode; large?: boolean }) {
+export function AiAdviceCard({ children }: { children: ReactNode; large?: boolean }) {
   return (
-    <m.div
-      animate="visible"
-      className={`flex w-full min-w-0 flex-col gap-1 rounded-card bg-[#d9d9d9] text-on ${large ? "px-[13px] py-[12px]" : "p-4"}`}
-      initial="hidden"
-      variants={fadeInUp}
-    >
-      <span className={`${large ? "text-[16px] leading-5" : "text-[13px]"} font-medium text-[#333]`}>
-        Совет от ИИ-помощника:
-      </span>
-      <span className={`${large ? "text-[16px] leading-[21px]" : "text-[13px] leading-[17px]"} whitespace-pre-wrap break-words text-[#000]`}>{children}</span>
-    </m.div>
+    <details className="rounded-input bg-surface px-3 text-bodySm text-on">
+      <summary className="min-h-12 cursor-pointer content-center font-medium text-accent">Совет Рафика</summary>
+      <p className="whitespace-pre-wrap break-words pb-3 leading-relaxed [overflow-wrap:anywhere]">{children}</p>
+    </details>
   );
 }
 

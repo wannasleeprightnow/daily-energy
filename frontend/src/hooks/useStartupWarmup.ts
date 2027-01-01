@@ -67,7 +67,7 @@ export function useStartupWarmup(utgid: number, enabled: boolean) {
       ]);
     };
 
-    void Promise.all([
+    void Promise.allSettled([
       ...types.map((type) => queryClient.fetchQuery({
         queryKey: actionKeys(utgid, todayRange, type),
         queryFn: () => listActions(utgid, todayRange, type),

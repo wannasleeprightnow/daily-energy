@@ -8,6 +8,8 @@ import {
 import { MotionProvider } from "@/ui/motion";
 import { setAuthHeader } from "@/api/client";
 import { getInitData } from "@/lib/telegram";
+import { useTelegramViewport } from "@/hooks/useTelegramViewport";
+import { NavigationProvider } from "@/app/Navigation";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -35,10 +37,11 @@ function initAuth() {
  */
 export function Provider({ children }: { children: ReactNode }) {
   initAuth();
+  useTelegramViewport();
 
   return (
     <QueryClientProvider client={queryClient}>
-      <MotionProvider>{children}</MotionProvider>
+      <MotionProvider><NavigationProvider>{children}</NavigationProvider></MotionProvider>
     </QueryClientProvider>
   );
 }

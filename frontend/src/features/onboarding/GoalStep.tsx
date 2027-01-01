@@ -17,13 +17,12 @@ interface GoalOption {
   value: Goal;
   label: string;
   hint?: string;
-  emoji?: string;
 }
 
 const GOALS: GoalOption[] = [
-  { value: "LoseWeight", label: "Похудеть", emoji: "📉" },
-  { value: "Maintain", label: "Поддерживать вес", emoji: "😊" },
-  { value: "GainMuscleMass", label: "Набрать вес", emoji: "💪" },
+  { value: "LoseWeight", label: "Похудеть" },
+  { value: "Maintain", label: "Поддерживать вес" },
+  { value: "GainMuscleMass", label: "Набрать вес" },
 ];
 
 /** "Какая у вас цель?" — Figma `68:24`. */
@@ -40,7 +39,7 @@ export function GoalStep({
       showBack
       canContinue={!!selected}
       step={step}
-      title="Какая у вас цель?"
+      title="Какая у тебя цель?"
       total={total}
       onBack={onBack}
       onNext={onNext}
@@ -53,7 +52,6 @@ export function GoalStep({
           onClick={() => onChange(g.value)}
         >
           <span>{g.label}</span>
-          {g.emoji && <span className="text-body">{g.emoji}</span>}
         </OptionButton>
       ))}
     </OnboardingLayout>

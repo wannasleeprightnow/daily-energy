@@ -5,6 +5,7 @@ import {
   MotionConfig,
   m,
   useSpring,
+  useReducedMotion,
   useTransform,
   type Transition,
   type Variants,
@@ -201,6 +202,7 @@ export function AnimatedNumber({
   className?: string;
 }) {
   const spring = useSpring(value, { stiffness: 120, damping: 26, mass: 0.8 });
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     spring.set(value);
@@ -208,5 +210,5 @@ export function AnimatedNumber({
 
   const text = useTransform(spring, (v) => `${Math.round(v)}`);
 
-  return <m.span className={className}>{text}</m.span>;
+  return reducedMotion ? <span className={className}>{Math.round(value)}</span> : <m.span className={className}>{text}</m.span>;
 }

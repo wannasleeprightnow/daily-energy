@@ -59,10 +59,10 @@ export function GreetPage({ showGo = true }: { showGo?: boolean }) {
             transition={{ delay: 0.24, duration: durations.normal, ease: easings.out }}
           >
             <Button
-              className="mt-10 px-12 py-4 text-h2"
+              className="mt-10 px-12 py-3 text-body font-medium"
               onClick={() => navigate("/onboarding")}
             >
-              Go
+              Начать
             </Button>
           </m.div>
         )}

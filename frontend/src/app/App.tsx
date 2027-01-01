@@ -63,7 +63,7 @@ function UserGate({ tgId, name }: { tgId: number; name?: string }) {
     return <GreetPage showGo={false} />;
   }
 
-  if (isError) {
+  if (isError && user === undefined) {
     return <StartupError message="Не удалось получить профиль. Проверь соединение и попробуй ещё раз." retry={() => void refetch()} />;
   }
 

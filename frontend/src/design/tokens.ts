@@ -8,12 +8,15 @@ export const colors = {
   bg: "#212121",
   surface: "#303030",
   surface2: "#4a4a4a",
+  card: "#272727",
+  field: "#161616",
   accent: "#f08629",
-  accentSoft: "#f0a15c",
+  "accent-soft": "#f0a15c",
+  "on-accent": "#181818",
   on: "#ffffff",
-  muted: "#9a9a9a",
-  success: "#4caf50",
-  danger: "#e5484d",
+  muted: "#b5b5b5",
+  success: "#7cc782",
+  danger: "#ff767b",
   black: "#000000",
 } as const;
 
@@ -25,16 +28,16 @@ export const radii = {
 
 export const spacing = {
   screenX: 20, // horizontal inset for screens
-  screenTop: 64,
+  screenTop: 24,
 } as const;
 
 export const type = {
-  h1: { fontSize: 32, lineHeight: 41, fontWeight: 500 }, // screen titles
-  h2: { fontSize: 30, lineHeight: 39, fontWeight: 400 }, // big numbers / button text
-  h3: { fontSize: 27, lineHeight: 35, fontWeight: 400 }, // wheel-centred value / input value
-  body: { fontSize: 25, lineHeight: 32, fontWeight: 400 },
-  bodySm: { fontSize: 17, lineHeight: 22, fontWeight: 400 },
-  caption: { fontSize: 14, lineHeight: 18, fontWeight: 400 },
+  h1: { fontSize: 28, lineHeight: 34, fontWeight: 500 },
+  h2: { fontSize: 22, lineHeight: 28, fontWeight: 500 },
+  h3: { fontSize: 24, lineHeight: 32, fontWeight: 500 },
+  body: { fontSize: 17, lineHeight: 25, fontWeight: 400 },
+  bodySm: { fontSize: 16, lineHeight: 24, fontWeight: 400 },
+  caption: { fontSize: 14, lineHeight: 20, fontWeight: 400 },
 } as const;
 
 export const fontFaces = {

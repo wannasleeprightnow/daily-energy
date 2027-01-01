@@ -18,8 +18,14 @@ declare global {
         sendData: (data: string) => void;
         expand: () => void;
         isExpanded: boolean;
-        onEvent: (eventType: string, callback: () => void) => void;
-        offEvent: (eventType: string, callback: (event: unknown) => void) => void;
+        viewportHeight?: number;
+        viewportStableHeight?: number;
+        safeAreaInset?: { top: number; bottom: number; left: number; right: number };
+        contentSafeAreaInset?: { top: number; bottom: number; left: number; right: number };
+        onEvent?: (eventType: string, callback: () => void) => void;
+        offEvent?: (eventType: string, callback: () => void) => void;
+        enableClosingConfirmation?: () => void;
+        disableClosingConfirmation?: () => void;
         setHeaderColor: (color: string) => void;
         themeParams?: Record<string, string>;
         MainButton: {

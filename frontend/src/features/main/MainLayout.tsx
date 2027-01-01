@@ -5,13 +5,13 @@ import { AnimatePresence, m } from "framer-motion";
 
 import { writeDayPick } from "./DayContent";
 
-import { AppShell, NavItem, TabBar } from "@/ui";
+import { AppShell, NavItem, TabBar, SegmentToggle } from "@/ui";
+import { useNavigationGuard, useTelegramBack } from "@/app/Navigation";
 import { easings, pageVariants } from "@/ui/motion";
 import { apiErrorDetails } from "@/api/client";
 import { formatDateWithMonth, nowStartOfDay } from "@/lib/dates";
 import {
   CalendarIcon,
-  ForkKnifeIcon,
   ChatTabIcon,
   ProfileTabIcon,
 } from "@/ui/icons";
@@ -30,6 +30,9 @@ interface MainLayoutProps {
 export function MainLayout({ utgid, planError, retryPlan }: MainLayoutProps) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const { requestLeave } = useNavigationGuard();
+
+  useTelegramBack(() => requestLeave(() => navigate("/today/food")), !/^\/(today|chat|profile)$/.test(pathname) && !pathname.startsWith("/today/"));
 
   const chatActive = pathname.startsWith("/chat");
   const profileActive = pathname.startsWith("/profile");
@@ -37,19 +40,19 @@ export function MainLayout({ utgid, planError, retryPlan }: MainLayoutProps) {
   const [date, month] = formatDateWithMonth().split(" ");
 
   /** The date tab always opens the current day, discarding any calendar pick. */
-  const openToday = () => {
+  const openToday = () => requestLeave(() => {
     writeDayPick(utgid, nowStartOfDay(), "today");
     navigate("/today/food");
-  };
+  });
 
   return (
-    <AppShell className={chatActive ? "" : "pb-[calc(7rem+env(safe-area-inset-bottom,0px))]"}>
+    <AppShell className={chatActive ? "" : "with-tabs"}>
       <AnimatePresence>
         {planError && (
           <m.div
             key="plan-error"
             animate={{ opacity: 1, y: 0, transition: { duration: 0.24, ease: easings.out } }}
-            className="fixed inset-x-0 top-[max(12px,env(safe-area-inset-top,0px))] z-50 mx-auto w-[calc(100%-2rem)] max-w-[398px] rounded-card bg-[#272727] p-4 text-on shadow-lg"
+            className="fixed inset-x-0 top-[calc(var(--app-safe-top)+12px)] z-50 mx-auto w-[calc(100%-2rem)] max-w-[398px] rounded-card bg-card p-4 text-on shadow-lg"
             exit={{ opacity: 0, y: -16, transition: { duration: 0.16, ease: easings.smooth } }}
             initial={{ opacity: 0, y: -16 }} role="alert"
           >
@@ -88,15 +91,14 @@ export function MainLayout({ utgid, planError, retryPlan }: MainLayoutProps) {
             active={chatActive}
             icon={<ChatTabIcon />}
             label="Чат"
-            onClick={() => navigate("/chat")}
+            onClick={() => requestLeave(() => navigate("/chat"))}
           />
         }
         left={
           <button
             aria-current={dateActive ? "page" : undefined}
             aria-label="Открыть сегодняшний день"
-            className="flex min-h-11 min-w-[60px] flex-col items-center justify-center text-[18px] font-medium leading-5"
-            style={{ color: dateActive ? "#ffffff" : "#666666" }}
+            className={`flex min-h-12 min-w-[72px] flex-col items-center justify-center text-caption font-medium leading-5 active:opacity-60 ${dateActive ? "text-on" : "text-muted"}`}
             type="button"
             onClick={openToday}
           >
@@ -109,7 +111,7 @@ export function MainLayout({ utgid, planError, retryPlan }: MainLayoutProps) {
             active={profileActive}
             icon={<ProfileTabIcon />}
             label="Профиль"
-            onClick={() => navigate("/profile")}
+            onClick={() => requestLeave(() => navigate("/profile"))}
           />
         }
       />
@@ -170,45 +172,7 @@ export function PlanHeader({
         </button>
       </div>
 
-      <SegmentedTabs value={kind} onChange={onKindChange} />
-    </div>
-  );
-}
-
-function SegmentedTabs({
-  value,
-  onChange,
-}: {
-  value: "Food" | "Activity";
-  onChange: (k: "Food" | "Activity") => void;
-}) {
-  const items = [
-    { value: "Food" as const, label: "Питание", Icon: ForkKnifeIcon },
-    { value: "Activity" as const, label: "Активность", Icon: null },
-  ];
-
-  return (
-    <div className="inline-flex rounded-card bg-surface p-1">
-      {items.map((it) => {
-        const active = value === it.value;
-
-        return (
-          <button
-            key={it.value}
-            aria-pressed={active}
-            className={`flex min-h-10 min-w-11 items-center justify-center gap-2 rounded-card border px-4 text-bodySm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-              active
-                ? "border-accent bg-transparent text-on shadow-[0_0_6px_rgba(240,134,41,0.4)]"
-                : "border-transparent bg-transparent text-on"
-            }`}
-            type="button"
-            onClick={() => onChange(it.value)}
-          >
-            {it.Icon && <it.Icon color="currentColor" size={20} />}
-            <span>{it.label}</span>
-          </button>
-        );
-      })}
+      <SegmentToggle items={[{ value: "Food", label: "Питание" }, { value: "Activity", label: "Активность" }]} value={kind} onChange={onKindChange} />
     </div>
   );
 }

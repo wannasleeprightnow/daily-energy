@@ -17,7 +17,7 @@ export function formatDateWithMonth(timestampSeconds?: number): string {
     ? new Date(timestampSeconds * 1000)
     : new Date();
   const day = d.getDate();
-  const month = d.toLocaleString("en-US", { month: "short" });
+  const month = d.toLocaleString("ru-RU", { month: "short" }).replace(/\.$/, "");
 
   return `${day} ${month}`;
 }

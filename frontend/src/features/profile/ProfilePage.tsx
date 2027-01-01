@@ -11,6 +11,8 @@ import { useActions } from "@/hooks/useActions";
 import { useUser, useWeightHistory } from "@/hooks/useUser";
 import { dayRange, formatFullDate, formatShortDate, nowStartOfDay } from "@/lib/dates";
 import { getTgUser } from "@/lib/telegram";
+import { QueryNotice } from "@/ui/QueryNotice";
+import { colors } from "@/design/tokens";
 
 
 interface ProfilePageProps {
@@ -23,8 +25,8 @@ interface ProfilePageProps {
  */
 export function ProfilePage({ utgid }: ProfilePageProps) {
   const navigate = useNavigate();
-  const { data: user, isLoading } = useUser(utgid);
-  const { data: history } = useWeightHistory(utgid);
+  const { data: user, isLoading, isError: userError, refetch: retryUser } = useUser(utgid);
+  const { data: history, isError: historyError, isLoading: historyLoading, refetch: retryHistory } = useWeightHistory(utgid);
   const telegramAvatar = getTgUser()?.photo_url?.trim();
   const calorieRange = useMemo(() => {
     const today = nowStartOfDay();
@@ -37,9 +39,11 @@ export function ProfilePage({ utgid }: ProfilePageProps) {
       finish_at: dayRange(today).finish_at,
     };
   }, []);
-  const { data: actions, isLoading: actionsLoading } = useActions(utgid, calorieRange);
+  const { data: actions, isLoading: actionsLoading, isError: actionsError, refetch: retryActions } = useActions(utgid, calorieRange);
 
   if (isLoading || !user) {
+    if (userError) return <div className="px-5 pt-6"><QueryNotice retry={() => void retryUser()}>Не удалось загрузить профиль.</QueryNotice></div>;
+
     return (
       <div aria-live="polite" className="flex flex-1 items-center justify-center">
         <Spinner size={40} />
@@ -87,15 +91,16 @@ export function ProfilePage({ utgid }: ProfilePageProps) {
       <div className="flex items-center justify-between">
         <h1 className="text-h1 text-on">Профиль</h1>
       </div>
+      {userError && <QueryNotice retry={() => void retryUser()}>Не удалось обновить профиль. Показаны сохранённые данные.</QueryNotice>}
 
       {/* Profile card */}
-      <section className="mt-5 rounded-card bg-[#272727] p-4">
+      <section className="mt-5 rounded-card bg-card p-4">
         <div className="flex items-center gap-3">
           {telegramAvatar ? (
             <img
               alt="Аватар пользователя"
-              className="h-12 w-12 shrink-0 rounded-full object-cover"
-              src={telegramAvatar}
+              className="h-12 w-12 shrink-0 rounded-full object-cover" height={48} src={telegramAvatar}
+              width={48}
             />
           ) : (
             <div
@@ -106,11 +111,11 @@ export function ProfilePage({ utgid }: ProfilePageProps) {
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <p className="text-[24px] font-medium text-on">{user.name}</p>
+            <p className="break-words text-h2 text-on [overflow-wrap:anywhere]">{user.name}</p>
           </div>
           <GhostButton
             aria-label="Редактировать"
-            className="h-11 w-11 text-[#ff7700]"
+            className="h-11 w-11 text-accent"
             onClick={() => navigate("/profile/edit")}
           >
             <PencilIcon size={24} />
@@ -126,8 +131,10 @@ export function ProfilePage({ utgid }: ProfilePageProps) {
         </dl>
       </section>
 
-      {/* Weight chart */}
-      <section className="mt-4 rounded-card bg-[#272727] p-4">
+      {historyError && <div className="mt-4"><QueryNotice retry={() => void retryHistory()}>{history ? "Не удалось обновить историю измерений." : "Не удалось загрузить историю измерений."}</QueryNotice></div>}
+      {historyLoading && <p className="mt-4 text-bodySm text-muted" role="status">Загружаем измерения…</p>}
+      {history !== undefined && <>
+      <section className="mt-4 rounded-card bg-card p-4">
         <h2 className="text-[20px] font-medium text-on">Динамика веса</h2>
         <TrendChart
           emptyMessage="Добавь ещё один замер веса, чтобы увидеть динамику."
@@ -136,7 +143,7 @@ export function ProfilePage({ utgid }: ProfilePageProps) {
         />
       </section>
 
-      <section className="mt-4 rounded-card bg-[#272727] p-4">
+      <section className="mt-4 rounded-card bg-card p-4">
         <h2 className="text-[20px] font-medium text-on">Динамика ИМТ</h2>
         <TrendChart
           emptyMessage="Добавь ещё один замер веса, чтобы увидеть динамику ИМТ."
@@ -144,8 +151,11 @@ export function ProfilePage({ utgid }: ProfilePageProps) {
           unit=""
         />
       </section>
+      </>}
 
-      <section className="mt-4 rounded-card bg-[#272727] p-4">
+      {actionsError && <div className="mt-4"><QueryNotice retry={() => void retryActions()}>{actions ? "Не удалось обновить историю калорий." : "Не удалось загрузить историю калорий."}</QueryNotice></div>}
+      {(!actionsError || actions !== undefined) && <>
+      <section className="mt-4 rounded-card bg-card p-4">
         <h2 className="text-[20px] font-medium text-on">Динамика потребления калорий</h2>
         <DailyCaloriesChart
           days={dailyCalories}
@@ -156,7 +166,7 @@ export function ProfilePage({ utgid }: ProfilePageProps) {
         />
       </section>
 
-      <section className="mt-4 rounded-card bg-[#272727] p-4">
+      <section className="mt-4 rounded-card bg-card p-4">
         <h2 className="text-[20px] font-medium text-on">Динамика расхода калорий</h2>
         <DailyCaloriesChart
           days={dailyCalories}
@@ -166,6 +176,7 @@ export function ProfilePage({ utgid }: ProfilePageProps) {
           valueKey="activity"
         />
       </section>
+      </>}
     </div>
   );
 }
@@ -222,12 +233,12 @@ function TrendChart({
       >
         <line stroke="#666" x1={chart.left} x2={chart.left} y1={chart.top} y2={chart.bottom} />
         <line stroke="#666" x1={chart.left} x2={chart.right} y1={chart.bottom} y2={chart.bottom} />
-        <text fill="#aaa" fontSize="11" x="2" y={chart.top + 4}>{formatValue(max)}</text>
-        <text fill="#aaa" fontSize="11" x="22" y={chart.bottom}>0</text>
+        <text fill={colors.muted} fontSize="15" x="2" y={chart.top + 4}>{formatValue(max)}</text>
+        <text fill={colors.muted} fontSize="15" x="22" y={chart.bottom}>0</text>
         {coordinates.map((point, index) => (
           <g key={`${point.date}-${index}`}>
             <rect
-              fill="#f08629"
+              fill={colors.accent}
               height={point.height}
               rx="5"
               width={barWidth}
@@ -235,19 +246,10 @@ function TrendChart({
               y={chart.bottom - point.height}
             />
             <title>{`${formatShortDate(point.date)}: ${formatValue(point.value)}`}</title>
-            <text
-              fill="#fff"
-              fontSize="10"
-              textAnchor="middle"
-              x={point.x + barWidth / 2}
-              y={chart.bottom - point.height - 8}
-            >
-              {formatValue(point.value)}
-            </text>
-            {(index === 0 || index === points.length - 1 || (points.length > 4 && index % 2 === 0)) && (
+            {(index === 0 || index === points.length - 1) && (
               <text
-                fill="#aaa"
-                fontSize="10"
+                fill={colors.muted}
+                fontSize="16"
                 textAnchor="middle"
                 x={point.x + barWidth / 2}
                 y="160"
@@ -258,6 +260,8 @@ function TrendChart({
           </g>
         ))}
       </svg>
+      <p className="text-bodySm text-on">Последнее значение: {formatValue(points.at(-1)!.value).replace(".", ",")}</p>
+      <ChartValues values={points.map((point) => ({ date: point.date, value: formatValue(point.value).replace(".", ",") }))} />
       {points.length < 2 && (
         <p className="mt-1 text-center text-caption text-on/60">{emptyMessage}</p>
       )}
@@ -325,8 +329,8 @@ function DailyCaloriesChart({
       >
         <line stroke="#666" x1={chart.left} x2={chart.left} y1={chart.top} y2={chart.bottom} />
         <line stroke="#666" x1={chart.left} x2={chart.right} y1={chart.bottom} y2={chart.bottom} />
-        <text fill="#aaa" fontSize="11" x="2" y={chart.top + 4}>{maxValue}</text>
-        <text fill="#aaa" fontSize="11" x="22" y={chart.bottom}>0</text>
+        <text fill={colors.muted} fontSize="15" x="2" y={chart.top + 4}>{maxValue}</text>
+        <text fill={colors.muted} fontSize="15" x="22" y={chart.bottom}>0</text>
         {days.map((day, index) => {
           const value = day[valueKey];
           const height = (value / maxValue) * (chart.bottom - barTop);
@@ -335,30 +339,31 @@ function DailyCaloriesChart({
 
           return (
             <g key={day.date}>
-              {value > 0 && <rect fill="#f08629" height={height} rx="5" width={barWidth} x={x} y={y} />}
+              {value > 0 && <rect fill={colors.accent} height={height} rx="5" width={barWidth} x={x} y={y} />}
               <title>{`${formatShortDate(day.date)}: ${value} ккал`}</title>
-              {value > 0 && (
-                <text
-                  fill="#fff"
-                  fontSize="9"
-                  textAnchor="middle"
-                  x={x + barWidth / 2}
-                  y={y - 8}
-                >
-                  {value}
-                </text>
-              )}
-              <text fill="#aaa" fontSize="10" textAnchor="middle" x={x + barWidth / 2} y="160">
+              {(index === 0 || index === 3 || index === days.length - 1) && <text fill={colors.muted} fontSize="16" textAnchor="middle" x={x + barWidth / 2} y="160">
                 {formatShortDate(day.date)}
-              </text>
+              </text>}
             </g>
           );
         })}
       </svg>
+      {!isLoading && hasValues && <ChartValues values={days.map((day) => ({ date: day.date, value: `${day[valueKey]} ккал` }))} />}
       {!isLoading && !hasValues && (
         <p className="mt-1 text-center text-caption text-on/60">{emptyMessage}</p>
       )}
       {isLoading && <p className="text-center text-caption text-on/60">Загружаем записи…</p>}
     </div>
+  );
+}
+
+function ChartValues({ values }: { values: { date: number; value: string }[] }) {
+  return (
+    <details className="mt-2 text-bodySm">
+      <summary className="min-h-11 cursor-pointer content-center rounded-input text-accent">Показать значения</summary>
+      <dl className="space-y-2 py-2">
+        {values.map((point, index) => <div key={`${point.date}-${index}`} className="flex justify-between gap-3"><dt className="text-muted">{formatFullDate(point.date)}</dt><dd className="text-on tabular-nums">{point.value}</dd></div>)}
+      </dl>
+    </details>
   );
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { AppShell, Button, OnboardingProgressBar } from "@/ui";
 import { colors } from "@/design/tokens";
+import { useTelegramBack } from "@/app/Navigation";
 
 interface OnboardingLayoutProps {
   /** Current step index (0-based). */
@@ -31,6 +32,8 @@ export function OnboardingLayout({
   children,
   showBack = false,
 }: OnboardingLayoutProps) {
+  useTelegramBack(() => onBack?.(), showBack && !!onBack, 10);
+
   return (
     <AppShell className="flex-col px-5 safe-bottom">
       {/* top row: back arrow + progress bar */}
@@ -55,14 +58,17 @@ export function OnboardingLayout({
         ) : (
           <div className="w-11" />
         )}
-        <OnboardingProgressBar className="flex-1" total={total} value={step + 1} />
+        <div className="min-w-0 flex-1">
+          <p className="mb-2 text-caption text-muted">Шаг {step + 1} из {total}</p>
+          <OnboardingProgressBar total={total} value={step + 1} />
+        </div>
       </div>
 
       <div
         className="flex min-h-0 flex-1 flex-col items-center px-1 pt-10"
         style={{ color: colors.on }}
       >
-        <h1 className="mb-10 text-center text-h1">{title}</h1>
+        <h1 className="mb-6 text-center text-h1">{title}</h1>
         <div className="flex w-full max-w-[340px] flex-col gap-4">
           {children}
         </div>
@@ -70,14 +76,14 @@ export function OnboardingLayout({
 
       {/* next/continue pill */}
       {onNext && (
-        <div className="flex justify-end pb-8">
+        <div className="flex justify-end pt-6 pb-6">
           <Button
             aria-label="Далее"
-            className="h-[57px] w-[66px] text-h2"
+            className="min-w-[112px] px-5 text-body font-medium"
             disabled={!canContinue}
             onClick={onNext}
           >
-            →
+            {step === total - 1 ? "Готово" : "Далее"}
           </Button>
         </div>
       )}

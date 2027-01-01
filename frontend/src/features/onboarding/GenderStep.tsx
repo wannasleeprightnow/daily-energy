@@ -27,7 +27,7 @@ export function GenderStep({
       showBack
       canContinue={!!selected}
       step={step}
-      title="Ваш пол:"
+      title="Твой пол"
       total={total}
       onBack={onBack}
       onNext={onNext}
