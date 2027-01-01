@@ -102,7 +102,7 @@ export function DayContent({ utgid, mode }: DayContentProps) {
       : plans[0].calories_to_burn
     : null;
   const consumed = (actions || []).reduce((s, a) => s + a.calories, 0);
-  const remaining = target === null ? null : Math.max(0, target - consumed);
+  const remaining = target === null ? null : activityType === "Food" ? target - consumed : Math.max(0, target - consumed);
   const recommendation = plans?.[0]?.recommendation.trim();
 
   const isAnchorToday =
