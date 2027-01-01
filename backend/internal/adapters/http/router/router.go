@@ -65,6 +65,8 @@ func RegisterRoutes(r gin.IRouter, h *handler.Handler, c config.Config) {
 	actions := r.Group("/actions", handler.TelegramAuthMiddleware(c.TelegramBotToken))
 	{
 		actions.GET("/:id", h.Action.GetAction)
+		actions.PUT("/:id", h.Action.UpdateAction)
+		actions.DELETE("/:id", h.Action.DeleteAction)
 	}
 
 	ai := r.Group("/ai", handler.TelegramAuthMiddleware(c.TelegramBotToken))

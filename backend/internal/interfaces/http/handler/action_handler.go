@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/isiyar/daily-energy/backend/internal/app/usecase"
 	"github.com/isiyar/daily-energy/backend/internal/domain/models"
 	"github.com/isiyar/daily-energy/backend/internal/interfaces/http/dto"
@@ -113,4 +114,73 @@ func (h *ActionHandler) GetActions(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, dto.ToActionsResponse(actions))
+}
+
+func (h *ActionHandler) ownedAction(c *gin.Context) (models.Action, bool) {
+	utgid, ok := userIDFromContext(c)
+	if !ok {
+		return models.Action{}, false
+	}
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid action id"})
+		return models.Action{}, false
+	}
+	action, err := h.actionUC.Execute(c.Request.Context(), id.String())
+	if err != nil {
+		actionMutationError(c, err)
+		return models.Action{}, false
+	}
+	if action.Utgid != utgid {
+		c.JSON(http.StatusForbidden, gin.H{"error": "utgid mismatch"})
+		return models.Action{}, false
+	}
+	return action, true
+}
+
+func actionMutationError(c *gin.Context, err error) {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "action not found"})
+		return
+	}
+	c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to modify action"})
+}
+
+func (h *ActionHandler) UpdateAction(c *gin.Context) {
+	action, ok := h.ownedAction(c)
+	if !ok {
+		return
+	}
+	var req dto.ActionRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+		return
+	}
+	if err := validator.Struct(req); err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "validation failed", "details": err.Error()})
+		return
+	}
+	if req.Type != action.Type || (req.Type != models.Food && req.HasMealNutrition()) {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": "validation failed: cannot change action type"})
+		return
+	}
+	action.Date, action.ActivityName, action.Calories = req.Date, req.ActivityName, req.Calories
+	action.MealNutrition = models.MealNutrition(req.MealNutritionFields)
+	if err := h.actionUC.Update(c.Request.Context(), action); err != nil {
+		actionMutationError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, dto.ToActionResponse(action))
+}
+
+func (h *ActionHandler) DeleteAction(c *gin.Context) {
+	action, ok := h.ownedAction(c)
+	if !ok {
+		return
+	}
+	if err := h.actionUC.Delete(c.Request.Context(), action.Id, action.Utgid); err != nil {
+		actionMutationError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }

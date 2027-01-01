@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"os"
 	"testing"
 
@@ -78,5 +79,39 @@ func TestMealStoragePostgres(t *testing.T) {
 	meal, err := actions.GetById(ctx, newID)
 	if err != nil || meal.WeightGrams == nil || *meal.WeightGrams != 350 || meal.FatGrams == nil || *meal.FatGrams != 0 || meal.CarbGrams != nil {
 		t.Fatalf("new meal=%+v, error=%v", meal, err)
+	}
+	meal.ActivityName, meal.Calories = "Updated meal", 300
+	if err := actions.Update(ctx, meal); err != nil {
+		t.Fatal(err)
+	}
+	updated, err := actions.GetById(ctx, newID)
+	if err != nil || updated.Id != newID || updated.Calories != 300 || updated.FatGrams == nil || *updated.FatGrams != 0 || updated.ProteinGrams != nil {
+		t.Fatalf("updated=%+v, error=%v", updated, err)
+	}
+	foreign := meal
+	foreign.Utgid = 43
+	if err := actions.Update(ctx, foreign); !errors.Is(err, gorm.ErrRecordNotFound) {
+		t.Fatalf("foreign update: %v", err)
+	}
+	if err := actions.Delete(ctx, newID, 43); !errors.Is(err, gorm.ErrRecordNotFound) {
+		t.Fatalf("foreign delete: %v", err)
+	}
+	meal.FatGrams, meal.WeightGrams = nil, nil
+	if err := actions.Update(ctx, meal); err != nil {
+		t.Fatal(err)
+	}
+	cleared, err := actions.GetById(ctx, newID)
+	if err != nil || cleared.FatGrams != nil || cleared.WeightGrams != nil {
+		t.Fatalf("cleared=%+v, error=%v", cleared, err)
+	}
+	if err := actions.Delete(ctx, newID, 42); err != nil {
+		t.Fatal(err)
+	}
+	if err := actions.Update(ctx, meal); !errors.Is(err, gorm.ErrRecordNotFound) {
+		t.Fatalf("deleted meal update: %v", err)
+	}
+	var count int64
+	if err := tx.Model(&adapterModels.Action{}).Count(&count).Error; err != nil || count != 1 {
+		t.Fatalf("row count=%d, error=%v (only legacy meal should remain)", count, err)
 	}
 }

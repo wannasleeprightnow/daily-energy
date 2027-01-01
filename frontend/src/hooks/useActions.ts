@@ -2,7 +2,7 @@ import type { ActionRequest, ActionResponse, ActionType } from "@/api/types";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { createAction, listActions } from "@/api/plans";
+import { createAction, deleteAction, listActions, updateAction } from "@/api/plans";
 
 export function actionKeys(
   utgid: number,
@@ -33,5 +33,23 @@ export function useCreateAction(utgid: number) {
     mutationFn: (action: ActionRequest) => createAction(utgid, action),
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: ["actions", utgid] }),
+  });
+}
+
+export function useUpdateAction(utgid: number) {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, action }: { id: string; action: ActionRequest }) => updateAction(id, action),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["actions", utgid] }),
+  });
+}
+
+export function useDeleteAction(utgid: number) {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: deleteAction,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["actions", utgid] }),
   });
 }

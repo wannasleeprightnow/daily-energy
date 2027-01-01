@@ -510,6 +510,49 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 
   /api/actions/{id}:
+    put:
+      summary: Изменить собственную запись
+      description: Полная замена редактируемых полей. ID, владелец и тип сохраняются. Отсутствующие или null-поля массы и БЖУ становятся неизвестными; известный ноль сохраняется.
+      tags: [ actions ]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionRequest'
+      responses:
+        '200':
+          description: Запись сохранена с прежним ID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionResponse'
+        '400': { description: Некорректный ID или JSON }
+        '401': { description: Требуется вход через Telegram }
+        '403': { description: Запись принадлежит другому пользователю }
+        '404': { description: Запись не найдена }
+        '422': { description: Недопустимые значения или смена типа записи }
+        '500': { description: Ошибка сохранения }
+    delete:
+      summary: Удалить собственную запись
+      tags: [ actions ]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Запись удалена }
+        '400': { description: Некорректный ID }
+        '401': { description: Требуется вход через Telegram }
+        '403': { description: Запись принадлежит другому пользователю }
+        '404': { description: Запись не найдена }
+        '500': { description: Ошибка удаления }
     get:
       summary: Получить действие по ID
       tags: [ actions ]
@@ -885,10 +928,10 @@ components:
           type: string
           enum: [ Food, Activity ]
 
-        weight_grams: { type: number, minimum: 0, exclusiveMinimum: true, maximum: 20000, description: 'Масса порции; только для Food' }
-        protein_grams: { type: number, minimum: 0, maximum: 20000, description: 'Белки на порцию; только для Food' }
-        fat_grams: { type: number, minimum: 0, maximum: 20000, description: 'Жиры на порцию; только для Food' }
-        carb_grams: { type: number, minimum: 0, maximum: 20000, description: 'Углеводы на порцию; только для Food' }
+        weight_grams: { type: number, nullable: true, minimum: 0, exclusiveMinimum: true, maximum: 20000, description: 'Масса порции; только для Food' }
+        protein_grams: { type: number, nullable: true, minimum: 0, maximum: 20000, description: 'Белки на порцию; только для Food' }
+        fat_grams: { type: number, nullable: true, minimum: 0, maximum: 20000, description: 'Жиры на порцию; только для Food' }
+        carb_grams: { type: number, nullable: true, minimum: 0, maximum: 20000, description: 'Углеводы на порцию; только для Food' }
 
     CaloriesRequest:
       type: object

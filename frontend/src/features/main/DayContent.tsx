@@ -1,4 +1,4 @@
-import type { ActionType } from "@/api/types";
+import type { ActionResponse, ActionType } from "@/api/types";
 
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -50,6 +50,13 @@ export function DayContent({ utgid, mode }: DayContentProps) {
   const navigate = useNavigate();
   const { kind = "food" } = useParams();
   const [addOpen, setAddOpen] = useState(false);
+  const [selectedEntry, setSelectedEntry] = useState<ActionResponse>();
+  const [formSession, setFormSession] = useState(0);
+  const openEntry = (entry?: ActionResponse) => {
+    setSelectedEntry(entry);
+    setFormSession((session) => session + 1);
+    setAddOpen(true);
+  };
   const activityType: ActionType = kind === "activity" ? "Activity" : "Food";
 
   // Allow a specific day to be picked from the calendar screen.
@@ -167,13 +174,16 @@ export function DayContent({ utgid, mode }: DayContentProps) {
             compact
             actions={actions}
             actionsLoading={actionsLoading}
-            onAdd={() => setAddOpen(true)}
+            onAdd={() => openEntry()}
+            onEdit={openEntry}
           />
         </section>
       </div>
 
       <AddEntrySheet
+        key={formSession}
         date={anchor}
+        entry={selectedEntry}
         open={addOpen}
         type={activityType}
         utgid={utgid}
@@ -188,11 +198,13 @@ function HistorySection({
   actions,
   actionsLoading,
   onAdd,
+  onEdit,
   compact = false,
 }: {
   actions?: import("@/api/types").ActionResponse[];
   actionsLoading: boolean;
   onAdd: () => void;
+  onEdit: (action: ActionResponse) => void;
   compact?: boolean;
 }) {
   return (
@@ -217,7 +229,7 @@ function HistorySection({
         {actionsLoading ? (
           <CardLoading />
         ) : (
-          <ActionList actions={actions} compact={compact} emptyLabel="Тут пока ничего:)" />
+          <ActionList actions={actions} compact={compact} emptyLabel="Тут пока ничего:)" onEdit={onEdit} />
         )}
       </div>
     </div>

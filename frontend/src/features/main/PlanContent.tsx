@@ -26,36 +26,48 @@ export function ActionRow({
   action,
   compact = false,
   index = 0,
+  onEdit,
 }: {
   action: ActionResponse;
   compact?: boolean;
   index?: number;
+  onEdit?: (action: ActionResponse) => void;
 }) {
-  return (
-    <m.li
-      animate="visible"
-      className={`grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-card ${compact ? "min-h-[40px] bg-surface2 px-[14px] py-2" : "min-h-[40px] bg-[#383838] px-4 py-2"}`}
-      custom={index}
-      initial="hidden"
-      variants={listItemVariants}
-    >
+  const rowClassName = `grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-card text-left ${compact ? "min-h-[40px] bg-surface2 px-[14px] py-2" : "min-h-[40px] bg-[#383838] px-4 py-2"}`;
+  const content = (
+    <>
       <span className={`${compact ? "w-[46px] text-[16px] leading-5" : "w-[52px] text-bodySm"} shrink-0 text-on/80 tabular-nums`}>
         {formatClock(action.date)}
       </span>
-      <div className={`min-w-0 flex-1 text-on ${compact ? "text-[16px] leading-5" : "text-bodySm"}`}>
-        <div className="truncate">{action.activity_name}</div>
-      </div>
+      <span className={`min-w-0 truncate text-on ${compact ? "text-[16px] leading-5" : "text-bodySm"}`}>
+        {action.activity_name}
+      </span>
       <span className={`shrink-0 text-on/80 tabular-nums ${compact ? "text-[16px] leading-5" : "text-bodySm"}`}>
         {action.calories} ккал
       </span>
       {action.type === "Food" && (
-        <div className="col-span-3 space-y-0.5 pt-1 text-[14px] leading-5 text-on/75 tabular-nums">
-          {action.weight_grams != null && <div>Вес: {gramsFormat.format(action.weight_grams)} г</div>}
+        <span className="col-span-3 space-y-0.5 pt-1 text-[14px] leading-5 text-on/75 tabular-nums">
+          {action.weight_grams != null && <span className="block">Вес: {gramsFormat.format(action.weight_grams)} г</span>}
           {MACROS.map(({ key, label }) => (
-            <div key={key}>{label}: {action[key] == null ? "—" : `${gramsFormat.format(action[key])} г`}</div>
+            <span key={key} className="block">{label}: {action[key] == null ? "—" : `${gramsFormat.format(action[key])} г`}</span>
           ))}
-        </div>
+        </span>
       )}
+    </>
+  );
+
+  return (
+    <m.li animate="visible" custom={index} initial="hidden" variants={listItemVariants}>
+      {action.type === "Food" && onEdit ? (
+        <button
+          aria-label={`Редактировать блюдо: ${action.activity_name}`}
+          className={`${rowClassName} focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent`}
+          type="button"
+          onClick={() => onEdit(action)}
+        >
+          {content}
+        </button>
+      ) : <div className={rowClassName}>{content}</div>}
     </m.li>
   );
 }
@@ -65,10 +77,12 @@ export function ActionList({
   actions,
   emptyLabel,
   compact = false,
+  onEdit,
 }: {
   actions?: ActionResponse[];
   emptyLabel: string;
   compact?: boolean;
+  onEdit?: (action: ActionResponse) => void;
 }) {
   if (!actions?.length) {
     return <EmptyState>{emptyLabel}</EmptyState>;
@@ -77,7 +91,7 @@ export function ActionList({
   return (
     <ul className={`flex flex-col ${compact ? "gap-2 px-0 py-1.5" : "gap-2 p-4"}`}>
       {actions.map((a, index) => (
-        <ActionRow key={a.id} action={a} compact={compact} index={index} />
+        <ActionRow key={a.id} action={a} compact={compact} index={index} onEdit={onEdit} />
       ))}
     </ul>
   );

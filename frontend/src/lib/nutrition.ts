@@ -9,6 +9,19 @@ export const MACROS = [
 export type NutrientKey = MacroKey | "calories";
 export type NutrientEdit = { text: string; atWeight?: number };
 
+/** Preserve unknown and known-zero values when reopening a saved meal. */
+export function mealEditsFromAction(action: ActionResponse): Partial<Record<NutrientKey, NutrientEdit>> {
+  const edits: Partial<Record<NutrientKey, NutrientEdit>> = {};
+
+  for (const key of ["calories" as const, ...MACROS.map((macro) => macro.key)]) {
+    const value = action[key];
+
+    if (value != null) edits[key] = { text: String(value), atWeight: action.weight_grams };
+  }
+
+  return edits;
+}
+
 export function parseGrams(value: string) {
   return value.trim() ? Number(value.replace(",", ".")) : undefined;
 }

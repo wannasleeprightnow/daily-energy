@@ -22,6 +22,14 @@ func (uc *ActionUseCase) Add(ctx context.Context, action *models.Action) error {
 	return uc.repo.Save(ctx, action)
 }
 
+func (uc *ActionUseCase) Update(ctx context.Context, action models.Action) error {
+	return uc.repo.Update(ctx, action)
+}
+
+func (uc *ActionUseCase) Delete(ctx context.Context, id string, utgid int64) error {
+	return uc.repo.Delete(ctx, id, utgid)
+}
+
 func (uc *ActionUseCase) GetByStartTimeAndFinishTime(ctx context.Context, StartAt, FinishAt, utgid int64) ([]models.Action, error) {
 	return uc.repo.GetByStartTimeAndFinishTime(ctx, StartAt, FinishAt, utgid)
 }

@@ -1,20 +1,20 @@
-import type { ActionType, MealEstimate, MealMeasurements } from "@/api/types";
+import type { ActionRequest, ActionResponse, ActionType, MealEstimate, MealMeasurements } from "@/api/types";
 import type { NutrientEdit, NutrientKey } from "@/lib/nutrition";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 
 import { Button, Spinner, WheelColumn } from "@/ui";
 import { easings } from "@/ui/motion";
 import { CrossIcon } from "@/ui/icons";
-import { useCreateAction } from "@/hooks/useActions";
+import { useCreateAction, useDeleteAction, useUpdateAction } from "@/hooks/useActions";
 import { estimateActivityCalories, estimateMeal } from "@/api/ai";
 import { apiErrorMessage } from "@/api/client";
 import { useUser } from "@/hooks/useUser";
 import { haptic } from "@/lib/telegram";
 import calendarIcon from "@/assets/icons/calendar.svg";
 import { compressMealPhoto } from "@/lib/mealPhoto";
-import { MACROS, mealPortion, nutrientAtWeight, parseGrams } from "@/lib/nutrition";
+import { MACROS, mealEditsFromAction, mealPortion, nutrientAtWeight, parseGrams } from "@/lib/nutrition";
 
 import { MealPhotoPicker } from "./MealPhotoPicker";
 import { EntryInput } from "./EntryInput";
@@ -27,6 +27,7 @@ interface AddEntrySheetProps {
   type: ActionType;
   /** Day the entry belongs to (local midnight). */
   date: Date;
+  entry?: ActionResponse;
 }
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -86,30 +87,40 @@ export function AddEntrySheet({
   utgid,
   type,
   date,
+  entry,
 }: AddEntrySheetProps) {
   const isFood = type === "Food";
-  const now = useMemo(() => new Date(), []);
-  const [title, setTitle] = useState("");
+  const [now] = useState(() => entry ? new Date(entry.date * 1000) : new Date());
+  const [title, setTitle] = useState(entry?.activity_name ?? "");
+  const [entryDate, setEntryDate] = useState(() => {
+    const day = entry ? new Date(entry.date * 1000) : date;
+
+    return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+  });
+  const [showDate, setShowDate] = useState(false);
   const [hour, setHour] = useState(now.getHours());
   const [minute, setMinute] = useState(now.getMinutes());
   const [durationHours, setDurationHours] = useState(0);
   const [durationMinutes, setDurationMinutes] = useState(30);
-  const [calories, setCalories] = useState(235);
+  const [calories, setCalories] = useState(entry?.calories ?? 235);
   const [photo, setPhoto] = useState<File | null>(null);
   const [comment, setComment] = useState("");
-  const [weight, setWeight] = useState("");
-  const [weightSource, setWeightSource] = useState<MealEstimate["weight_source"] | null>(null);
+  const [weight, setWeight] = useState(entry?.weight_grams?.toString() ?? "");
+  const [weightSource, setWeightSource] = useState<MealEstimate["weight_source"] | null>(entry?.weight_grams != null ? "manual" : null);
   const [scaleConfirmed, setScaleConfirmed] = useState(false);
   const [recognizedTitle, setRecognizedTitle] = useState<string | null>(null);
   const [density, setDensity] = useState<MealEstimate["per_100g"] | null>(null);
-  const [nutrientInputs, setNutrientInputs] = useState<Partial<Record<NutrientKey, NutrientEdit>>>({});
+  const [nutrientInputs, setNutrientInputs] = useState<Partial<Record<NutrientKey, NutrientEdit>>>(() => entry ? mealEditsFromAction(entry) : {});
   const mealRequest = useRef<AbortController | null>(null);
   const [estimatedForDuration, setEstimatedForDuration] = useState<number | null>(null);
   const [isEstimating, setIsEstimating] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const createAction = useCreateAction(utgid);
+  const updateAction = useUpdateAction(utgid);
+  const deleteAction = useDeleteAction(utgid);
   const { data: user } = useUser(utgid);
   const grams = parseGrams(weight);
   const portion = density ? mealPortion(grams, density) : {};
@@ -252,13 +263,21 @@ export function AddEntrySheet({
       return;
     }
 
+    const [year, month, day] = entryDate.split("-").map(Number);
     const at = new Date(
-      date.getFullYear(),
-      date.getMonth(),
-      date.getDate(),
+      year,
+      month - 1,
+      day,
       hour,
       minute,
+      entry ? now.getSeconds() : 0,
     );
+
+    if (!entryDate || !Number.isFinite(at.getTime())) {
+      setError("Выбери дату записи");
+
+      return;
+    }
 
     try {
       setIsSubmitting(true);
@@ -286,13 +305,16 @@ export function AddEntrySheet({
         return;
       }
 
-      await createAction.mutateAsync({
+      const action: ActionRequest = {
         date: Math.floor(at.getTime() / 1000),
         activity_name: name,
         calories: Math.round(kcal),
         type,
         ...measurements,
-      });
+      };
+
+      if (entry) await updateAction.mutateAsync({ id: entry.id, action });
+      else await createAction.mutateAsync(action);
 
       haptic("success");
       reset();
@@ -305,7 +327,24 @@ export function AddEntrySheet({
     }
   };
 
-  const busy = isEstimating || isSubmitting || createAction.isPending;
+  const remove = async () => {
+    if (!entry || !window.confirm("Удалить запись о приёме пищи? Это действие нельзя отменить.")) return;
+
+    try {
+      setIsDeleting(true);
+      setError(null);
+      await deleteAction.mutateAsync(entry.id);
+      haptic("success");
+      onClose();
+    } catch (err) {
+      haptic("error");
+      setError(apiErrorMessage(err));
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const busy = isEstimating || isSubmitting || isDeleting || createAction.isPending || updateAction.isPending || deleteAction.isPending;
 
   const changePhoto = (next: File | null) => {
     if (photo) setComment("");
@@ -365,27 +404,33 @@ export function AddEntrySheet({
         <button
           aria-label="Закрыть"
           className="flex h-10 w-10 shrink-0 items-center justify-center text-on"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isDeleting}
           type="button"
           onClick={close}
         >
           <CrossIcon size={24} />
         </button>
         <h1 className="min-w-0 flex-1 truncate text-center text-[18px] font-medium text-accent">
-          {isFood ? "Новая запись о приёме пищи" : "Новая запись об активности"}
+          {entry ? "Редактирование приёма пищи" : isFood ? "Новая запись о приёме пищи" : "Новая запись об активности"}
         </h1>
         <button
           aria-label="Выбрать дату"
           className="flex h-10 w-10 shrink-0 items-center justify-center"
           disabled={busy}
           type="button"
-          onClick={onCalendar}
+          onClick={entry ? () => setShowDate((show) => !show) : onCalendar}
         >
           <img alt="" aria-hidden="true" className="h-9 w-9" src={calendarIcon} />
         </button>
       </header>
 
       <div className="flex flex-1 flex-col gap-4">
+        {entry && showDate && (
+          <label className="space-y-2 rounded-card bg-[#272727] px-5 py-3">
+            <span className="text-bodySm text-on">Дата записи</span>
+            <EntryInput disabled={busy} type="date" value={entryDate} onChange={(event) => setEntryDate(event.target.value)} />
+          </label>
+        )}
         {isFood && (
           <MealPhotoPicker comment={comment} disabled={busy} photo={photo} onComment={setComment} onPhoto={changePhoto} />
         )}
@@ -511,12 +556,17 @@ export function AddEntrySheet({
         <Button
           fullWidth
           className="mt-auto min-h-[50px] text-[23px] font-medium"
-          disabled={isEstimating || isSubmitting || createAction.isPending}
+          disabled={busy}
           variant="outline"
           onClick={() => void submit()}
         >
-          {isSubmitting ? <Spinner className="shrink-0" size={24} /> : "Добавить запись"}
+          {isSubmitting ? <Spinner className="shrink-0" size={24} /> : entry ? "Сохранить запись" : "Добавить запись"}
         </Button>
+        {entry && (
+          <Button fullWidth className="min-h-[50px] text-[18px] !text-danger" disabled={busy} variant="ghost" onClick={() => void remove()}>
+            {isDeleting ? <Spinner size={22} /> : "Удалить запись"}
+          </Button>
+        )}
       </div>
         </m.div>
       )}

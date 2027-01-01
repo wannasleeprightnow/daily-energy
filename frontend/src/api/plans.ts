@@ -53,6 +53,16 @@ export async function getAction(id: string): Promise<ActionResponse> {
   return data;
 }
 
+export async function updateAction(id: string, action: ActionRequest): Promise<ActionResponse> {
+  const { data } = await http.put<ActionResponse>(`/api/actions/${id}`, action);
+
+  return data;
+}
+
+export async function deleteAction(id: string): Promise<void> {
+  await http.delete(`/api/actions/${id}`);
+}
+
 /** GET /api/users/{utgid}/plans */
 export async function listPlans(
   utgid: number,

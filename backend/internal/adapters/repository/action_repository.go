@@ -67,3 +67,41 @@ func (r *actionRepository) Save(ctx context.Context, action *models.Action) erro
 	}
 	return nil
 }
+
+func (r *actionRepository) Update(ctx context.Context, action models.Action) error {
+	id, err := uuid.Parse(action.Id)
+	if err != nil {
+		return err
+	}
+	// An update must not insert a missing record; maps also write known zeros
+	// and clear unknown nutrition to NULL instead of skipping those values.
+	result := r.db.WithContext(ctx).Model(&adapterModels.Action{}).
+		Where("id = ? AND utgid = ?", id, action.Utgid).
+		Updates(map[string]interface{}{
+			"date": action.Date, "activity_name": action.ActivityName, "calories": action.Calories,
+			"weight_grams": action.WeightGrams, "protein_grams": action.ProteinGrams,
+			"fat_grams": action.FatGrams, "carb_grams": action.CarbGrams,
+		})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+func (r *actionRepository) Delete(ctx context.Context, id string, utgid int64) error {
+	aid, err := uuid.Parse(id)
+	if err != nil {
+		return err
+	}
+	result := r.db.WithContext(ctx).Where("id = ? AND utgid = ?", aid, utgid).Delete(&adapterModels.Action{})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
